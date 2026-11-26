@@ -1,5 +1,6 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { QuietPoll } from '../services/failure';
+import { ConfirmService } from '../services/confirm';
 import { failureReason, reportFailure } from '../services/failure';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -16,7 +17,7 @@ import { DevModeService } from '../services/dev-mode';
 import { busServoLines, type BusServoLine } from './bus-servos';
 import {
   type Drives, DEFAULT_DRIVES, applyDrivesCache, boardRoomText, drivesFromCaps, drivesFromHasLinear, resolveDrives,
-  unpairPrompt,
+  unpairBody,
   boardUses,
   boardInUse,
 } from './board-drives';
@@ -385,7 +386,7 @@ export class BoardSetupComponent implements OnInit, OnDestroy {
   private poll: ReturnType<typeof setInterval> | null = null;
   private statusSub: Subscription | null = null;
 
-  constructor(private api: ApiService, private router: Router, private devMode: DevModeService) {}
+  constructor(private api: ApiService, private router: Router, private devMode: DevModeService, private confirm: ConfirmService) {}
 
   // ── bus servos (2026-11-01) ───────────────────────────────────────────────
   /** Developer mode: numbers, the usual load in figures, and each board's communication losses. */
@@ -522,11 +523,10 @@ export class BoardSetupComponent implements OnInit, OnDestroy {
     // mistap: the previous owner simply stops being able to drive those gates,
     // with no error on its side. So the claim gets a confirmation, and the label
     // says what actually happens rather than "are you sure?".
-    if (n.claimedBy &&
-        !confirm(`${n.host} belongs to ${n.claimedBy}.\n\n` +
-                 `Taking it over stops that shop driving this board. Continue?`)) {
-      return;
-    }
+    if (n.claimedBy && !await this.confirm.ask({
+      title: `Take over ${n.host}?`, verb: 'Take it over', danger: true,
+      body: `It belongs to ${n.claimedBy}. Taking it over stops that shop driving this board.`,
+    })) return;
     try {
       await this.api.pairNode(n.host, undefined, !!n.claimedBy);
     } catch (e: unknown) {
@@ -545,7 +545,7 @@ export class BoardSetupComponent implements OnInit, OnDestroy {
     const uses = boardUses(this.topo, r.id);
     // Confirmed here as well as on the canvas: a row of boards with Rename beside Unpair is the easier of the two to
     // hit by accident, and neither is undoable.
-    if (!window.confirm(unpairPrompt(r.name, r.host, uses))) return;
+    if (!await this.confirm.ask({ title: `Unpair ${r.name}?`, body: unpairBody(r.name, r.host, uses), verb: 'Unpair', danger: true })) return;
     try {
       await this.api.unpairNode(r.host);
     } catch (e: unknown) {
@@ -781,8 +781,8 @@ export class BoardSetupComponent implements OnInit, OnDestroy {
   async updateAll(): Promise<void> {
     const list = this.outdated();
     if (!list.length) return;
-    if (!window.confirm(`Update ${list.length} ${list.length === 1 ? 'board' : 'boards'}, one at a time? Each restarts and ` +
-                        `is away for a few seconds. Do it with the shop quiet.`)) return;
+    if (!await this.confirm.ask({ title: `Update ${list.length} ${list.length === 1 ? 'board' : 'boards'}?`, verb: 'Update',
+      body: 'One at a time. Each restarts and is away for a few seconds. Do it with the shop quiet.' })) return;
     this.error = ''; this.bulkNote = '';
     this.bulk = { total: list.length, done: 0, current: '', stopping: false, failed: [] };
     for (const r of list) {
@@ -830,8 +830,8 @@ export class BoardSetupComponent implements OnInit, OnDestroy {
   }
 
   async update(r: BoardRow): Promise<void> {
-    if (!window.confirm(`Update ${r.name}? It restarts and is away for a few seconds. ` +
-                        `Do it with the shop quiet.`)) return;
+    if (!await this.confirm.ask({ title: `Update ${r.name}?`, verb: 'Update',
+      body: 'It restarts and is away for a few seconds. Do it with the shop quiet.' })) return;
     try {
       await this.api.updateNode(r.id);
     } catch (e: unknown) {

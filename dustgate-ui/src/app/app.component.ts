@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { NgIf } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
+import { ConfirmSheetComponent } from './confirm-sheet.component';
 import { BUILD_TIME_MS, MODEL_HASH } from '../build-info';
 import { ApiService } from './services/api.service';
 import { IS_DEMO } from './services/demo-mode';
@@ -33,7 +34,7 @@ function buildToken(): string {
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, NgIf],
+  imports: [RouterOutlet, NgIf, ConfirmSheetComponent],
   styles: [`
     :host {
       display: block;
@@ -127,6 +128,7 @@ function buildToken(): string {
             it is not anyone's dust collector.</span>
     </div>
     <router-outlet />
+    <app-confirm-sheet />
     <div class="build-stamp">
       <span>build {{ build }}</span>
       <span *ngIf="app" [title]="'model ' + modelHash">· app {{ app }}</span>
