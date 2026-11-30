@@ -8,6 +8,7 @@ import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { ApiService, DiscoveredOutlet, SweepProgress } from '../services/api.service';
 import { DevModeService } from '../services/dev-mode';
+import { ConfirmService } from '../services/confirm';
 import { plugName } from '../services/plug-name';
 import type { Topology } from '@topology';
 import {
@@ -131,8 +132,8 @@ interface PlugRow {
           <ng-container *ngIf="renaming !== r.key; else renameActs">
             <button class="act" *ngIf="!readOnly(r) && state(r) !== 'off'" (click)="startRename(r)">Rename</button>
             <button class="act add" *ngIf="state(r) === 'off'" [disabled]="sweeping" (click)="sweep()">Sweep</button>
-            <button class="act" *ngIf="readOnly(r) && r.seen?.takeable" (click)="confirmTakeover = r.key">Take over…</button>
-            <button class="act" (click)="confirmRelease = r.key">Release</button>
+            <button class="act" *ngIf="readOnly(r) && r.seen?.takeable" (click)="askTakeover(r)">Take over…</button>
+            <button class="act" (click)="askRelease(r)">Release</button>
           </ng-container>
           <ng-template #renameActs>
             <button class="act add" (click)="commitRename(r)">Save</button>
@@ -143,16 +144,6 @@ interface PlugRow {
     </div>
     <div class="empty" *ngIf="!rows.length && loaded && !loadFailed">No plugs are paired to a tool yet. Find one below, then pair it.</div>
 
-    <ng-container *ngFor="let r of rows">
-      <div class="confirm" *ngIf="confirmRelease === r.key">
-        Release <b>{{ rowName(r) }}</b>? The {{ r.forName }} goes back to having no plug. The plug itself is handed back to whoever had it before.
-        <div class="btnrow"><button class="btn danger" (click)="release(r)">Release</button><button class="btn" (click)="confirmRelease = null">Cancel</button></div>
-      </div>
-      <div class="confirm" *ngIf="confirmTakeover === r.key">
-        Take over <b>{{ rowName(r) }}</b> from {{ r.seen?.holder || 'another brain' }}? Its push address is saved so releasing it later puts it back. That brain stops hearing this plug.
-        <div class="btnrow"><button class="btn danger" (click)="takeover(r)">Take over</button><button class="btn" (click)="confirmTakeover = null">Cancel</button></div>
-      </div>
-    </ng-container>
     <p class="err" *ngIf="error">{{ error }}</p>
     <p class="hint" *ngIf="note"><b>{{ note }}</b></p>
 
@@ -217,8 +208,6 @@ export class PlugsComponent implements OnInit, OnDestroy {
   addError = '';
   renaming: string | null = null;
   renameText = '';
-  confirmRelease: string | null = null;
-  confirmTakeover: string | null = null;
   pairing: string | null = null;
   private topo: ShopDoc | null = null;
   private tools: Record<string, { watts?: number }> = {};
@@ -227,7 +216,7 @@ export class PlugsComponent implements OnInit, OnDestroy {
   private sweepTimer: ReturnType<typeof setInterval> | null = null;
   private statusSub: Subscription | null = null;
 
-  constructor(private api: ApiService, private router: Router, private devMode: DevModeService) {}
+  constructor(private api: ApiService, private router: Router, private devMode: DevModeService, private confirm: ConfirmService) {}
 
   async ngOnInit(): Promise<void> {
     this.devMode.load();
@@ -342,6 +331,15 @@ export class PlugsComponent implements OnInit, OnDestroy {
   /** A found plug's name for a person, never its MAC or address. */
   foundName(d: DiscoveredOutlet): string { return plugName(d); }
   foundNameAt(ip: string): string { const d = this.outlets.find((o) => o.ip === ip); return d ? plugName(d) : 'this plug'; }
+  /** Release and Take over ask in the app's one confirm sheet (services/confirm.ts); they were inline panels (review §3.2). */
+  async askRelease(r: PlugRow): Promise<void> {
+    if (await this.confirm.ask({ title: `Release ${this.rowName(r)}?`, verb: 'Release', danger: true,
+      body: `The ${r.forName} goes back to having no plug. The plug itself is handed back to whoever had it before.` })) void this.release(r);
+  }
+  async askTakeover(r: PlugRow): Promise<void> {
+    if (await this.confirm.ask({ title: `Take over ${this.rowName(r)}?`, verb: 'Take it over', danger: true,
+      body: `It reports to ${r.seen?.holder || 'another brain'}. That brain stops hearing it; releasing it later puts it back.` })) void this.takeover(r);
+  }
   how(r: PlugRow): string { return r.kind === 'tasmota' ? 'polled every half second' : 'pushes to this brain'; }
   pct(): number {
     const p = this.progress;
@@ -449,7 +447,7 @@ export class PlugsComponent implements OnInit, OnDestroy {
   }
 
   async release(r: PlugRow): Promise<void> {
-    this.confirmRelease = null; this.error = ''; this.note = '';
+    this.error = ''; this.note = '';
     // A different plug at this address is not ours to hand back: nothing is written to it.
     if (r.replacedBy) this.note = 'Unpaired. The other plug was left as it is.';
     else try {
@@ -476,7 +474,7 @@ export class PlugsComponent implements OnInit, OnDestroy {
   }
 
   async takeover(r: PlugRow): Promise<void> {
-    this.confirmTakeover = null; this.error = ''; this.note = '';
+    this.error = ''; this.note = '';
     try {
       const res = await this.api.takeoverOutlet(r.ip);
       if (!res.ok) { this.error = res.error || "The takeover didn't go through."; return; }

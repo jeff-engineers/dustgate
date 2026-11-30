@@ -170,6 +170,11 @@ export function unpairPrompt(name: string, host: string, uses: BoardUses): strin
        + `and delete this one on the canvas.`;
 }
 
+/** The unpair question's consequence, without its "Unpair X?" — the confirm sheet's title says that (services/confirm.ts). */
+export function unpairBody(name: string, host: string, uses: BoardUses): string {
+  return unpairPrompt(name, host, uses).replace(/^Unpair [^?]*\? /, '');
+}
+
 /** What on the layout points at a board: the gates it drives, and by name every machine or collector whose clamp, or
  *  whose collector control, is on it. */
 export interface BoardUses { gates: number; others: string[] }

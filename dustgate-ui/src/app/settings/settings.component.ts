@@ -1,5 +1,6 @@
 import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { failureReason, reportFailure } from '../services/failure';
+import { ConfirmService } from '../services/confirm';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -176,10 +177,7 @@ import { FAILSAFE_BOUNDS, SERVO_PULSE_BOUNDS, failsafeCloseMs, servoPulseRange }
       font-weight: 600;
     }
     .danger-btn:active { opacity: 0.6; }
-    .danger-btn.confirming {
-      background: var(--danger);
-      color: #fff;
-    }
+
 
     .status-msg {
       font-size: 13px;
@@ -289,8 +287,8 @@ import { FAILSAFE_BOUNDS, SERVO_PULSE_BOUNDS, failsafeCloseMs, servoPulseRange }
             <div class="row-label">Reset gate calibration</div>
             <div class="row-hint">Clears the gates’ trained positions. Re-run setup afterward.</div>
           </div>
-          <button class="danger-btn" [class.confirming]="confirmingReset" (click)="confirmReset()">
-            {{ confirmingReset ? 'Tap again to confirm' : 'Start over' }}
+          <button class="danger-btn" (click)="confirmReset()">
+            Start over
           </button>
         </div>
 
@@ -299,8 +297,8 @@ import { FAILSAFE_BOUNDS, SERVO_PULSE_BOUNDS, failsafeCloseMs, servoPulseRange }
             <div class="row-label">Reset shop layout</div>
             <div class="row-hint">Erases the saved layout — ducts, gates, tools, plugs. Boards stay paired. Save a copy first if you want it back.</div>
           </div>
-          <button class="danger-btn" [class.confirming]="confirmingLayoutReset" (click)="confirmLayoutReset()">
-            {{ confirmingLayoutReset ? 'Tap again to confirm' : 'Reset layout' }}
+          <button class="danger-btn" (click)="confirmLayoutReset()">
+            Reset layout
           </button>
         </div>
 
@@ -309,8 +307,8 @@ import { FAILSAFE_BOUNDS, SERVO_PULSE_BOUNDS, failsafeCloseMs, servoPulseRange }
             <div class="row-label">Reset everything</div>
             <div class="row-hint">Erases the layout, <b>forgets every paired board and every plug</b> (tools, collector), and starts the shop from scratch. Keeps WiFi, the app key and gate calibration. Boards will need pairing again.</div>
           </div>
-          <button class="danger-btn" [class.confirming]="confirmingEverything" (click)="confirmEverything()">
-            {{ confirmingEverything ? 'Tap again to confirm' : 'Reset everything' }}
+          <button class="danger-btn" (click)="confirmEverything()">
+            Reset everything
           </button>
         </div>
 
@@ -319,8 +317,8 @@ import { FAILSAFE_BOUNDS, SERVO_PULSE_BOUNDS, failsafeCloseMs, servoPulseRange }
             <div class="row-label">Forget WiFi</div>
             <div class="row-hint">Erases saved network credentials and reboots into the setup portal.</div>
           </div>
-          <button class="danger-btn" [class.confirming]="confirmingWifiReset" (click)="confirmWifiReset()">
-            {{ confirmingWifiReset ? 'Tap again to confirm' : 'Forget network' }}
+          <button class="danger-btn" (click)="confirmWifiReset()">
+            Forget network
           </button>
         </div>
       </div>
@@ -335,10 +333,6 @@ export class SettingsComponent implements OnInit {
    *  name that outlived the only thing it described. */
   busy = false;
 
-  confirmingReset      = false;
-  confirmingWifiReset  = false;
-  confirmingLayoutReset = false;
-  confirmingEverything  = false;
 
   statusMsg = '';
   errorMsg  = '';
@@ -348,6 +342,7 @@ export class SettingsComponent implements OnInit {
     private router: Router,
     private cd: ChangeDetectorRef,
     private dev: DevModeService,
+    private confirm: ConfirmService,
   ) {}
 
   // ── developer mode ─────────────────────────────────────────────────────
@@ -463,43 +458,27 @@ export class SettingsComponent implements OnInit {
     }
   }
 
-  confirmReset() {
-    if (!this.confirmingReset) {
-      this.confirmingReset = true;
-      this.cd.markForCheck();
-      return;
-    }
-    this.confirmingReset = false;
+  async confirmReset() {
+    // One confirm sheet for the whole app (services/confirm.ts); it was "tap again" here (review §3.2).
+    if (!await this.confirm.ask({ title: 'Reset gate calibration?', body: 'Clears the gates’ trained positions. Run setup again afterwards.', verb: 'Reset calibration', danger: true })) return;
     this.run(() => this.api.resetSetup(), 'busy', 'Calibration reset. Run setup again when ready.');
   }
 
-  confirmLayoutReset() {
-    if (!this.confirmingLayoutReset) {
-      this.confirmingLayoutReset = true;
-      this.cd.markForCheck();
-      return;
-    }
-    this.confirmingLayoutReset = false;
+  async confirmLayoutReset() {
+    // One confirm sheet for the whole app (services/confirm.ts); it was "tap again" here (review §3.2).
+    if (!await this.confirm.ask({ title: 'Reset the shop layout?', body: 'Erases the saved layout: ducts, gates, tools and plugs. Boards stay paired. Export a copy first if you may want it back.', verb: 'Reset layout', danger: true })) return;
     this.run(() => this.api.deleteTopology(), 'busy', 'Layout erased. Draw a new one under Shop Layout.');
   }
 
-  confirmEverything() {
-    if (!this.confirmingEverything) {
-      this.confirmingEverything = true;
-      this.cd.markForCheck();
-      return;
-    }
-    this.confirmingEverything = false;
+  async confirmEverything() {
+    // One confirm sheet for the whole app (services/confirm.ts); it was "tap again" here (review §3.2).
+    if (!await this.confirm.ask({ title: 'Reset everything?', body: 'Erases the layout and forgets every paired board and plug. WiFi, the app key and gate calibration are kept. Boards will need pairing again.', verb: 'Reset everything', danger: true })) return;
     this.run(() => this.api.resetEverything(), 'busy', 'Everything erased. Pair your boards again from Boards.');
   }
 
-  confirmWifiReset() {
-    if (!this.confirmingWifiReset) {
-      this.confirmingWifiReset = true;
-      this.cd.markForCheck();
-      return;
-    }
-    this.confirmingWifiReset = false;
+  async confirmWifiReset() {
+    // One confirm sheet for the whole app (services/confirm.ts); it was "tap again" here (review §3.2).
+    if (!await this.confirm.ask({ title: 'Forget the WiFi?', body: 'Erases the saved network and restarts into the setup portal: join the \"DustGate-Setup\" network to set it up again.', verb: 'Forget network', danger: true })) return;
     this.statusMsg = 'Forgetting WiFi and rebooting — reconnect to the "DustGate-Setup" network to reconfigure.';
     this.errorMsg = '';
     this.cd.markForCheck();

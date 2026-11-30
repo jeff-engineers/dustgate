@@ -9,6 +9,7 @@ import { CollectorSetupComponent } from './collector-setup.component';
 import { PairedOutletRowComponent } from './paired-outlet-row.component';
 import { resolveDeepLink } from './deep-link';
 import { plugName } from '../services/plug-name';
+import { ConfirmService } from '../services/confirm';
 import { elementsOf, ductsOf } from '../gates/selector-types';
 import { type ShopDoc, type RawEl as DocEl, collectorOf, isPortSupplemental, machineOfPort,
          outletExcludes, outletOf, outletTakenByAnotherMachine, renameMachine, systemLabel,
@@ -526,7 +527,7 @@ export class ToolSetupComponent implements OnInit {
    */
   touched = false;
 
-  constructor(private api: ApiService, private router: Router, private route: ActivatedRoute) {}
+  constructor(private api: ApiService, private router: Router, private route: ActivatedRoute, private confirm: ConfirmService) {}
 
   /** Is there anything on this screen at all? A system with a collector and no
    *  tools drawn yet is not empty — its blower still wants an outlet. */
@@ -848,8 +849,9 @@ export class ToolSetupComponent implements OnInit {
    * so the model differs from its own snapshot before the user has done
    * anything. An explicit flag cannot drift that way.
    */
-  cancel(): void {
-    if (this.touched && !confirm(this.discardWarning())) return;
+  async cancel(): Promise<void> {
+    if (this.touched && !await this.confirm.ask({ title: 'Leave without saving?', body: this.discardWarning(),
+                                                  verb: 'Leave', cancel: 'Keep editing', danger: true })) return;
     this.editing = null;
     this.touched = false;
     this.plugRenamed = false;
@@ -864,7 +866,7 @@ export class ToolSetupComponent implements OnInit {
    * would be a straight lie about the one edit that already stuck.
    */
   private discardWarning(): string {
-    const base = "Leave without saving?\n\nThis tool's name, its outlet and its trip point go back to what they were.";
+    const base = "This tool's name, its outlet and its trip point go back to what they were.";
     return this.plugRenamed
       ? `${base}\n\nThe outlet's own name is not part of that — that rename already went to the outlet.`
       : base;

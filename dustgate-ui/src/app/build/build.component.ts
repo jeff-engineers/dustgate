@@ -32,6 +32,7 @@ import {
 import { unwireGate, replaceBoard } from '@shop-edit';
 import { plugName as plugNameOf } from '../services/plug-name';
 import { DevModeService } from '../services/dev-mode';
+import { ConfirmService } from '../services/confirm';
 import { layoutWarning } from '../services/layout-warning';
 import { failureReason, noAnswer, reportFailure, reportNote, QuietPoll } from '../services/failure';
 import {
@@ -46,7 +47,7 @@ import { fitText, plugLabel } from './plug-label';
 import {
   type Drives, type PortShortfall, DEFAULT_DRIVES, applyDrivesCache, boardCapacity, canHost, drivesFromCaps,
   drivesFromHasLinear, portShortfalls, resolveDrives, shortfallText,
-  unpairPrompt, boardUses, boardInUse,
+  unpairBody, boardUses, boardInUse,
 } from '../boards/board-drives';
 import {
   PORT_H, PORT_W, SERVO_PORTS, TAB_H, TAB_W, BUS_CHAIN_PORT, isChainPort,
@@ -505,7 +506,8 @@ export class BuildComponent implements OnInit, AfterViewInit, OnDestroy {
   private oUp = (e: PointerEvent) => this.onODotUp(e);
 
   constructor(private api: ApiService, private route: ActivatedRoute,
-              private nav: NgRouter, private zone: NgZone, sanitizer: DomSanitizer, private devMode: DevModeService) {
+              private nav: NgRouter, private zone: NgZone, sanitizer: DomSanitizer, private devMode: DevModeService,
+              private confirm: ConfirmService) {
     const svg = (inner: string): SafeHtml =>
       sanitizer.bypassSecurityTrustHtml(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">${inner}</svg>`);
     this.icons = {
@@ -4026,7 +4028,7 @@ export class BuildComponent implements OnInit, AfterViewInit, OnDestroy {
     const c = this.controllersRaw().find(x => x['id'] === id);
     const host = (c?.['link'] as { host?: string } | undefined)?.host;
     if (!host) { this.saveError = `${name} has no hostname to unpair — use Board setup.`; return; }
-    if (!window.confirm(unpairPrompt(name, host, uses))) return;
+    if (!await this.confirm.ask({ title: `Unpair ${name}?`, body: unpairBody(name, host, uses), verb: 'Unpair', danger: true })) return;
     this.saveError = ''; this.saveNote = '';
     try { await this.api.unpairNode(host); }
     catch (e) { this.saveError = reportFailure('Canvas · unpair a board', e, `${name} is still paired — ${failureReason(e)}.`); return; }
@@ -5589,9 +5591,11 @@ export class BuildComponent implements OnInit, AfterViewInit, OnDestroy {
     void this.nav.navigate(['/shop']);
   }
 
-  canLeave(): boolean {
-    return !this.dirty || this.loadFailed !== '' ||
-      window.confirm('Leave without saving?\n\nYour changes to the layout haven’t reached the shop brain. If you leave, they’re gone.');
+  /** The route guard: leaving with edits the brain hasn't got asks, in the app's own sheet (services/confirm.ts). */
+  canLeave(): boolean | Promise<boolean> {
+    if (!this.dirty || this.loadFailed !== '') return true;
+    return this.confirm.ask({ title: 'Leave without saving?', verb: 'Leave', cancel: 'Keep editing', danger: true,
+      body: 'Your changes to the layout haven’t reached the brain. If you leave, they’re gone. Done saves them first.' });
   }
   @HostListener('window:beforeunload', ['$event'])
   onBeforeUnload(e: BeforeUnloadEvent): void { if (this.dirty && !this.loadFailed) e.preventDefault(); }
@@ -5812,9 +5816,10 @@ export class BuildComponent implements OnInit, AfterViewInit, OnDestroy {
     return `${raw || 'shop'}.json`;
   }
 
-  importClick(input: HTMLInputElement): void {
-    if (this.dirty && !window.confirm('Discard unsaved changes and import a shop file?')) return;
-    input.click();
+  async importClick(input: HTMLInputElement): Promise<void> {
+    if (this.dirty && !await this.confirm.ask({ title: 'Import a shop file?', verb: 'Import', danger: true,
+      body: 'Your unsaved changes here are thrown away, and the file\'s layout takes their place until you save.' })) return;
+    input.click();   // still inside the tap on Import, so the browser lets the file picker open
   }
   async onImportFile(evt: Event): Promise<void> {
     const input = evt.target as HTMLInputElement;

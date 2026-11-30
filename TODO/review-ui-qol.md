@@ -129,15 +129,7 @@ get.
 **FIXED 2026-11-23** — One rule for what a board drives; the canvas and Boards say the same
 
 ### 3.2 [H] Four ways to confirm something destructive
-**Where:** native `window.confirm` — Unpair (`board-setup.component.ts:539`, `build.component.ts:3951`), Take over
-(`board-setup:517`), Update (`:774`, `:823`), Leave without saving (`build.component.ts:5465`), Import (`:5687`), discard
-tool edits (`tool-setup.component.ts:842`); in-app sheet — Clear shop and delete-a-system (`removalAsk`,
-`build.component.html:611`); inline panel — Plugs Release / Take over… (`plugs.component.ts:143-149`); tap-again
-button — Settings resets (`settings.component.ts:292-323`).
-**What:** Taking over a board is a browser dialog; taking over a plug is an inline panel; resetting is "Tap again".
-Native dialogs on a phone also show the page's address as the title.
-**Fix:** One in-app confirm sheet (title, one sentence of consequence, a red verb button, Cancel), used everywhere —
-the canvas `removalAsk` sheet is already the right shape.
+**FIXED 2026-11-23** — One confirm sheet for everything you can't take back
 
 ### 3.3 [M] Back and navigation differ on every page
 **Where:** Tools and Gates: round ← plus a title; Boards and Plugs: small "Your boards"/"YOUR PLUGS" captions, no back,
