@@ -1,6 +1,8 @@
 import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { failureReason, reportFailure } from '../services/failure';
 import { ConfirmService } from '../services/confirm';
+import { PageHeaderComponent } from '../page-header.component';
+import { DESTINATIONS } from '../nav';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -16,7 +18,7 @@ import { FAILSAFE_BOUNDS, SERVO_PULSE_BOUNDS, failsafeCloseMs, servoPulseRange }
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, PageHeaderComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     :host {
@@ -189,21 +191,17 @@ import { FAILSAFE_BOUNDS, SERVO_PULSE_BOUNDS, failsafeCloseMs, servoPulseRange }
     }
   `],
   template: `
-    <div class="header">
-      <button class="back-btn" (click)="back()" aria-label="Back">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-      </button>
-      <span class="title">Settings</span>
-    </div>
+    <app-page-header title="Settings" />
 
     <div class="scroll">
 
       <!-- Setup -->
+      <!-- Every page, from the one list Live and the canvas use (nav.ts, review §3.3). -->
       <div class="section">
-        <span class="section-title">Setup</span>
-        <button type="button" class="setup-link" (click)="goSetup()">
-          <span class="name">Shop Layout →</span>
-          <span class="desc">Lay out the collector, ducts, gates and tools</span>
+        <span class="section-title">Go to</span>
+        <button type="button" class="setup-link" *ngFor="let d of pages" (click)="go(d.path)">
+          <span class="name">{{ d.label }} →</span>
+          <span class="desc">{{ d.hint }}</span>
         </button>
         <button type="button" class="setup-link" (click)="goLog()">
           <span class="name">Brain log →</span>
@@ -435,8 +433,9 @@ export class SettingsComponent implements OnInit {
 
   /** A missing layout is normal, not an error — someone can open Settings on a
    *  device they have not drawn a shop on yet. */
-  back()            { this.router.navigate(['/']); }
-  goSetup()         { this.router.navigate(['/build']); }
+  /** nav.ts's pages, without this one. */
+  readonly pages = DESTINATIONS.filter((d) => d.path !== '/settings');
+  go(path: string)  { void this.router.navigateByUrl(path); }
   goLog()           { this.router.navigate(['/boards/log']); }
 
   clearStatus() { this.statusMsg = ''; this.errorMsg = ''; }

@@ -9,6 +9,7 @@ import { Subscription } from 'rxjs';
 import { ApiService, DiscoveredOutlet, SweepProgress } from '../services/api.service';
 import { DevModeService } from '../services/dev-mode';
 import { ConfirmService } from '../services/confirm';
+import { PageHeaderComponent } from '../page-header.component';
 import { plugName } from '../services/plug-name';
 import type { Topology } from '@topology';
 import {
@@ -50,7 +51,7 @@ interface PlugRow {
 @Component({
   selector: 'app-plugs',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, PageHeaderComponent],
   styles: [`
     :host { display: block; padding: 16px 14px 28px; max-width: 560px; margin: 0 auto; }
     .head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
@@ -98,10 +99,8 @@ interface PlugRow {
                   border: none; color: #1a1200; font-weight: 600; }
   `],
   template: `
-    <div class="head">
-      <span class="step">Your plugs</span>
-      <span class="step">{{ rows.length }} {{ rows.length === 1 ? 'plug' : 'plugs' }}</span>
-    </div>
+    <!-- The app's one page header (review §3.3). -->
+    <app-page-header title="Plugs"><span class="step">{{ rows.length }} {{ rows.length === 1 ? 'plug' : 'plugs' }}</span></app-page-header>
     <div class="net" *ngIf="ssid"><span>◉</span><span>Everything here is on <b>{{ ssid }}</b></span></div>
 
     <div class="card" *ngIf="rows.length">
@@ -188,7 +187,6 @@ interface PlugRow {
     <p class="err" *ngIf="addError">{{ addError }}</p>
     <p class="hint" style="margin-top:6px">Some plugs, a Tasmota above all, never announce themselves, so typing the address is the only way in.</p>
 
-    <div class="nav"><button (click)="back()">Shop layout →</button></div>
   `,
 })
 export class PlugsComponent implements OnInit, OnDestroy {
@@ -517,5 +515,4 @@ export class PlugsComponent implements OnInit, OnDestroy {
     return true;
   }
 
-  back(): void { void this.router.navigate(['/build']); }
 }

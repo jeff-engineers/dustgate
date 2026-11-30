@@ -19,10 +19,11 @@ import { busNumberOf, usualLoad } from './bus-servos';
 import { setServoNumber } from '@shop-edit';
 import { gateName, type ShopDoc } from '../services/shop-doc';
 
+import { PageHeaderComponent } from '../page-header.component';
 @Component({
   selector: 'app-servo-page',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, PageHeaderComponent],
   styles: [`
     :host { display: block; max-width: 460px; margin: 0 auto; padding: 16px 14px 40px; }
     .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 12px; }
@@ -45,11 +46,7 @@ import { gateName, type ShopDoc } from '../services/shop-doc';
     .back { background: none; border: 0; color: var(--accent); font: inherit; padding: 0; cursor: pointer; margin-bottom: 10px; }
   `],
   template: `
-    <button class="back" type="button" (click)="back()">← Your boards</button>
-    <div class="head">
-      <span class="title">{{ name }}</span>
-      <span class="where">{{ dev && bus !== undefined ? 'servo #' + bus + ' · ' : '' }}{{ boardName }}</span>
-    </div>
+    <app-page-header [title]="name"><span class="where">{{ dev && bus !== undefined ? 'servo #' + bus + ' · ' : '' }}{{ boardName }}</span></app-page-header>
 
     <!-- A GATE WITH NO SERVO (2026-11-24). Its servo may already be on the board, answering but tied to no gate — a gate
          re-drawn or a layout restored loses the number the servo still holds. Find its servo turns each such servo a
@@ -343,5 +340,4 @@ export class ServoPageComponent implements OnInit, OnDestroy {
     this.topo = doc;
   }
 
-  back(): void { void this.router.navigate(['/boards']); }
 }

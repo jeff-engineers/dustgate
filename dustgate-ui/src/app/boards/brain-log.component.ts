@@ -19,10 +19,11 @@ import { SerialLog, clock, copyText, matches, type LogEntry, type LogFilter } fr
 const POLL_MS = 1000;
 const RETRY_MS = 3000;
 
+import { PageHeaderComponent } from '../page-header.component';
 @Component({
   selector: 'app-brain-log',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, PageHeaderComponent],
   styles: [`
     :host { display: flex; flex-direction: column; gap: 12px; max-width: 460px; margin: 0 auto;
             padding: 16px 14px 40px; }
@@ -84,10 +85,7 @@ const RETRY_MS = 3000;
     .note { font-size: 12px; color: var(--muted); line-height: 1.55; margin: 0; }
   `],
   template: `
-    <div class="head">
-      <button class="back" type="button" (click)="back()" title="Back to Your boards">‹ Boards</button>
-      <h1>Brain log<small>{{ host }} · same text as the USB serial monitor</small></h1>
-    </div>
+    <app-page-header title="Brain log"><small class="sub">same text as the USB serial monitor</small></app-page-header>
 
     <div class="status" aria-live="polite">
       <span class="dot" [class.paused]="paused && !down" [class.down]="down"></span>
@@ -315,5 +313,4 @@ export class BrainLogComponent implements OnInit, OnDestroy, AfterViewChecked {
 
   time(ms: number): string { return clock(ms); }
   bySeq(_: number, e: LogEntry): number { return e.seq; }
-  back(): void { void this.router.navigate(['/boards']); }
 }

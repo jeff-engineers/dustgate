@@ -132,14 +132,7 @@ get.
 **FIXED 2026-11-23** — One confirm sheet for everything you can't take back
 
 ### 3.3 [M] Back and navigation differ on every page
-**Where:** Tools and Gates: round ← plus a title; Boards and Plugs: small "Your boards"/"YOUR PLUGS" captions, no back,
-a full-width "Shop layout →" at the bottom; Add a servo and the servo page: "← Your boards" text; Brain log: "‹ Boards";
-canvas: "Done" to Live.
-**What:** Every screen is reached and left differently. Live's nav reaches Shop layout, Tools, Gates, Boards, Settings
-but not **Plugs**; the canvas menu reaches Find boards, Plugs, Settings but not Tools or Gates; Settings reaches Shop
-Layout and the log only.
-**Fix:** One page header (← + title) on every non-canvas screen, back going to where you came from; the same five
-or six destinations from Live, the canvas menu and Settings, Plugs included.
+**FIXED 2026-11-30** — One page header and one list of pages, everywhere
 
 ### 3.4 [M] Gates are listed by kind, so four rows read "Ball valve"
 **FIXED 2026-11-23** — A gate is called by the tools it feeds until someone names it

@@ -55,8 +55,6 @@ are in `TODO/audit-2026-11-23.md`. The big cuts there (ESP32 brain, RF, PWM) are
   tool, big rows, tap for actions, "Add" offering what fits — and (3) wiring and sensing taken off the canvas: each
   gate's own page says its board and servo (Find its servo), each tool's its plug or clamp. The canvas stays as the
   overview and the laptop editor. After the bug burndown (Jeff, 2026-11-25).
-- **Consistent navigation on every page**: one header, one back, one way to reach Layout, Live, Gates, Boards and
-  Settings (fold in the UI review's §3.3).
 - **PWM servos are going** (99% decided), but **not until Jeff has enough serial servos to convert the whole shop**:
   until then PWM keeps working and gets fixes, just nothing new. Why serial: repeatable where PWM drifts, 16 ft of
   extension where PWM struggled at 4 ft, quieter (it sounds like a better-made thing), and it TELLS us — "the board
