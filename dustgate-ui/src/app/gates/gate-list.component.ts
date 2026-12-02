@@ -11,6 +11,8 @@ import {
 } from './selector-types';
 import { type ShopDoc, gateName, systemLabel, systemsInLayoutOrder, toShop } from '../services/shop-doc';
 import { replaceElement } from '@shop-edit';
+import { NavHistory } from '../services/nav-history';
+import { PageHeaderComponent } from '../page-header.component';
 
 // ── The gates screen ─────────────────────────────────────────────────────────
 // Every configured gate in one list, each tappable into the calibration it
@@ -55,7 +57,7 @@ interface GateGroup {
 @Component({
   selector: 'app-gate-list',
   standalone: true,
-  imports: [CommonModule, SelectorConfigComponent],
+  imports: [CommonModule, SelectorConfigComponent, PageHeaderComponent],
   styles: [`
     :host { display: block; max-width: 460px; margin: 0 auto; padding: 16px 14px 40px; }
     .head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
@@ -93,15 +95,7 @@ interface GateGroup {
     .empty { color: var(--muted); font-size: 13.5px; padding: 18px 4px; text-align: center; }
   `],
   template: `
-    <div class="head">
-      <button class="back-btn" (click)="back()" aria-label="Back">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M19 12H5M12 19l-7-7 7-7"/>
-        </svg>
-      </button>
-      <span class="title">{{ editing ? editingName : 'Gates' }}</span>
-    </div>
+    <app-page-header [title]="editing ? editingName : 'Gates'" (back)="back()" />
 
     <!-- Calibrating one gate: the existing component, opened on its TRAVEL pane.
          That pane is not the default and has to be asked for — without it this
@@ -179,7 +173,7 @@ export class GateListComponent implements OnInit {
 
   private links: NodeLinkState[] = [];
 
-  constructor(private api: ApiService, private router: Router, private route: ActivatedRoute) {}
+  constructor(private api: ApiService, private router: Router, private route: ActivatedRoute, private history: NavHistory) {}
 
   async ngOnInit(): Promise<void> {
     try {
@@ -344,6 +338,6 @@ export class GateListComponent implements OnInit {
 
   back(): void {
     if (this.editing) { this.editing = null; return; }
-    void this.router.navigate(['/shop']);
+    this.history.back();   // where you came from (review §3.3)
   }
 }

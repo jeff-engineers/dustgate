@@ -10,6 +10,8 @@ import { PairedOutletRowComponent } from './paired-outlet-row.component';
 import { resolveDeepLink } from './deep-link';
 import { plugName } from '../services/plug-name';
 import { ConfirmService } from '../services/confirm';
+import { NavHistory } from '../services/nav-history';
+import { PageHeaderComponent } from '../page-header.component';
 import { elementsOf, ductsOf } from '../gates/selector-types';
 import { type ShopDoc, type RawEl as DocEl, collectorOf, isPortSupplemental, machineOfPort,
          outletExcludes, outletOf, outletTakenByAnotherMachine, renameMachine, systemLabel,
@@ -108,7 +110,7 @@ interface SysGroup {
 @Component({
   selector: 'app-tool-setup',
   standalone: true,
-  imports: [CommonModule, FormsModule, ElementOutletConfigComponent, CollectorSetupComponent, PairedOutletRowComponent],
+  imports: [CommonModule, FormsModule, ElementOutletConfigComponent, CollectorSetupComponent, PairedOutletRowComponent, PageHeaderComponent],
   styles: [`
     :host { display: block; max-width: 460px; margin: 0 auto; padding: 16px 14px 40px; }
 
@@ -227,15 +229,7 @@ interface SysGroup {
          was a dead end: an empty-state sentence and nothing to press, on a page
          reachable straight from the landing screen. The way out must not depend
          on there being something to set up. -->
-    <div class="head">
-      <button class="back-btn" (click)="back()" aria-label="Back">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M19 12H5M12 19l-7-7 7-7"/>
-        </svg>
-      </button>
-      <span class="title">{{ editing || collectorEl ? editingName : 'Tools' }}</span>
-    </div>
+    <app-page-header [title]="editing || collectorEl ? editingName : 'Tools'" (back)="back()" />
 
 
     <!-- ── The list ─────────────────────────────────────────────────────────── -->
@@ -527,7 +521,8 @@ export class ToolSetupComponent implements OnInit {
    */
   touched = false;
 
-  constructor(private api: ApiService, private router: Router, private route: ActivatedRoute, private confirm: ConfirmService) {}
+  constructor(private api: ApiService, private router: Router, private route: ActivatedRoute, private confirm: ConfirmService,
+              private history: NavHistory) {}
 
   /** Is there anything on this screen at all? A system with a collector and no
    *  tools drawn yet is not empty — its blower still wants an outlet. */
@@ -887,7 +882,7 @@ export class ToolSetupComponent implements OnInit {
   back(): void {
     if (this.editing) { this.cancel(); return; }
     if (this.collectorEl) { this.cancelCollector(); return; }
-    void this.router.navigate(['/']);
+    this.history.back();   // where you came from (review §3.3)
   }
 
   /** The paired-outlet row, when one is on screen. Only needed so Save can wait

@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { NgIf } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
 import { ConfirmSheetComponent } from './confirm-sheet.component';
+import { NavHistory } from './services/nav-history';
 import { BUILD_TIME_MS, MODEL_HASH } from '../build-info';
 import { ApiService } from './services/api.service';
 import { IS_DEMO } from './services/demo-mode';
@@ -163,7 +164,8 @@ export class AppComponent {
    *  reads as "not known" and a placeholder reads as a value. */
   device = '';
 
-  constructor(private readonly api: ApiService) {
+  constructor(private readonly api: ApiService, history: NavHistory) {
+    history.start();   // so a page's ← can go back to where you came from (page-header.component.ts)
     // A snapshot, not a subscription: /api/info is fetched once at startup and a
     // compile stamp cannot change without the board rebooting, which reloads this
     // page anyway. ready$ is a BehaviorSubject, so a late subscriber still gets it.

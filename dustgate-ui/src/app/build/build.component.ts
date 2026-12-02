@@ -33,6 +33,7 @@ import { unwireGate, replaceBoard } from '@shop-edit';
 import { plugName as plugNameOf } from '../services/plug-name';
 import { DevModeService } from '../services/dev-mode';
 import { ConfirmService } from '../services/confirm';
+import { DESTINATIONS } from '../nav';
 import { layoutWarning } from '../services/layout-warning';
 import { failureReason, noAnswer, reportFailure, reportNote, QuietPoll } from '../services/failure';
 import {
@@ -3982,9 +3983,9 @@ export class BuildComponent implements OnInit, AfterViewInit, OnDestroy {
   }
   private boardDragPt: Pt | null = null;
   goBoards(): void { void this.nav.navigate(['/boards']); }
-  goGates(): void { void this.nav.navigate(['/gates']); }
-  goPlugs(): void { void this.nav.navigate(['/plugs']); }
-  goSettings(): void { void this.nav.navigate(['/settings']); }
+  /** The ⋯ menu's pages: nav.ts's list without this page, the shop list (Done) and Settings (kept last, set apart). */
+  readonly menuPages = DESTINATIONS.filter((d) => !['/shop', '/build', '/settings'].includes(d.path));
+  go(path: string): void { void this.nav.navigateByUrl(path); }
   /** The one funnel every part of a board goes through — its glyph, its ports, the
    *  cable that leaves them, and the hit-testing for a drop. A board mid-drag tracks
    *  the pointer; at rest it sits on its cell. */

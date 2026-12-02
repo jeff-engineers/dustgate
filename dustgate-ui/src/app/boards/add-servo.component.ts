@@ -36,10 +36,11 @@ export function tieServo(gate: ConfigurableSelector, n: number): void {
   delete gate.servo.referenceAngle;
 }
 
+import { PageHeaderComponent } from '../page-header.component';
 @Component({
   selector: 'app-add-servo',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, PageHeaderComponent],
   styles: [`
     :host { display: block; max-width: 460px; margin: 0 auto; padding: 16px 14px 40px; }
     .back { background: none; border: 0; color: var(--accent); font: inherit; padding: 0; cursor: pointer; margin-bottom: 10px; }
@@ -65,11 +66,7 @@ export function tieServo(gate: ConfigurableSelector, n: number): void {
     .callout.ok { background: #12261a; } .callout.warn { background: #2a2209; } .callout.bad { background: #2a1414; }
   `],
   template: `
-    <button class="back" type="button" (click)="back()">← Your boards</button>
-    <div class="head">
-      <span class="title">{{ replacing ? 'Replace the ' + (gate?.name || 'gate') + '\\'s servo' : 'Add a servo' }}</span>
-      <span class="where">{{ boardName }}</span>
-    </div>
+    <app-page-header [title]="replacing ? 'Replace the ' + (gate?.name || 'gate') + '\\'s servo' : 'Add a servo'"><span class="where">{{ boardName }}</span></app-page-header>
     <div class="steps"><i [class.on]="true"></i><i [class.on]="step !== 'pick'"></i><i [class.on]="step === 'done'"></i></div>
 
     <div class="card" *ngIf="step === 'pick'">

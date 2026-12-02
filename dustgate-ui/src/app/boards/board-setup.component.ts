@@ -1,6 +1,7 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { QuietPoll } from '../services/failure';
 import { ConfirmService } from '../services/confirm';
+import { PageHeaderComponent } from '../page-header.component';
 import { failureReason, reportFailure } from '../services/failure';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -67,7 +68,7 @@ interface BoardRow {
 @Component({
   selector: 'app-board-setup',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, PageHeaderComponent],
   styles: [`
     :host { display: block; max-width: 460px; margin: 0 auto; padding: 16px 14px 40px; }
     .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
@@ -176,10 +177,8 @@ interface BoardRow {
     .nav .next { flex: 1; background: var(--accent); border: none; color: #1a1200; font-weight: 600; }
   `],
   template: `
-    <div class="head">
-      <span class="step">Your boards</span>
-      <span class="step">{{ rows.length }} {{ rows.length === 1 ? 'board' : 'boards' }}</span>
-    </div>
+    <!-- The app's one page header (review §3.3): ← back to where you came from, and the page's name. -->
+    <app-page-header title="Boards"><span class="step">{{ rows.length }} {{ rows.length === 1 ? 'board' : 'boards' }}</span></app-page-header>
 
     <!-- Absent while the device is running its own setup AP, and on firmware old
          enough not to report it — in both cases saying nothing beats guessing. -->
@@ -361,9 +360,6 @@ interface BoardRow {
 
     <p class="err" *ngIf="error">{{ error }}</p>
 
-    <div class="nav">
-      <button class="next" (click)="backToWiring()">Shop layout →</button>
-    </div>
   `,
 })
 export class BoardSetupComponent implements OnInit, OnDestroy {
@@ -856,10 +852,6 @@ export class BoardSetupComponent implements OnInit, OnDestroy {
   noPins(r: BoardRow): boolean { return r.primary && this.api.deviceInfo?.role === 'native'; }
 
   go(path: string): void { void this.router.navigate([path]); }
-  /** Back to the canvas in its WIRING view. Boards only matter there, so landing in
-   *  the duct view would put you one tap from where you just were, looking at a
-   *  drawing that doesn't show the thing you came here to change. */
-  backToWiring(): void { void this.router.navigate(['/build'], { queryParams: { layer: 'wiring' } }); }
 
   // ── internals ─────────────────────────────────────────────────────────────
   private readonly statusPoll = new QuietPoll('Boards · status refresh');

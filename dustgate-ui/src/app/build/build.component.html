@@ -33,19 +33,16 @@
     <!-- A shop grows a second collector roughly once, which is what puts it here
          rather than on the toolbar. -->
     <button (click)="moreOpen = false; addSystem()" [disabled]="!hasShop">Add system</button>
-    <!-- The shop's other pages, named as the pages are (Jeff, 2026-11-25: "Find boards" was a page called Boards). -->
-    <button (click)="moreOpen = false; goBoards()">Boards</button>
-    <button (click)="moreOpen = false; goGates()">Gates</button>
-    <!-- The twin of Boards: a page of plugs, with the scan and the sweep on it. Replaces "Find plugs", which only
-         refreshed the tray and read as a page that failed to open. -->
-    <button (click)="moreOpen = false; goPlugs()">Plugs</button>
+    <!-- The shop's other pages: the same list, words and order as Live and Settings (nav.ts, review §3.3). The shop list
+         itself is Done, and this page is the layout, so both are left out here. Settings is last, below Clear shop. -->
+    <button *ngFor="let d of menuPages" (click)="moreOpen = false; go(d.path)">{{ d.label }}</button>
     <!-- Same reasoning as Boards: an errand you run rarely. The canvas is
          where you actually spend time, so it needs a way in that doesn't route
          through the Live view. -->
     <!-- The blunt version of deleting a system: back to the first collector alone. Last, set apart, and a confirm
          sheet behind it. -->
     <button class="danger" (click)="moreOpen = false; askClearShop()" [disabled]="!hasShop">Clear shop…</button>
-    <button (click)="moreOpen = false; goSettings()">Settings</button>
+    <button (click)="moreOpen = false; go('/settings')">Settings</button>
   </div>
 </div>
 

@@ -566,6 +566,15 @@ const POLL_MS = 2000;
           </svg>
           Boards
         </a>
+        <!-- Plugs, which this nav lacked (review §3.3): the same destinations as the canvas menu and Settings (nav.ts). -->
+        <a routerLink="/plugs">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+               stroke-linecap="round" stroke-linejoin="round">
+            <rect x="5" y="4" width="14" height="16" rx="4"/>
+            <path d="M10 9v3M14 9v3"/><circle cx="12" cy="15.5" r="1" fill="currentColor" stroke="none"/>
+          </svg>
+          Plugs
+        </a>
         <a routerLink="/settings">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
                stroke-linecap="round" stroke-linejoin="round">
