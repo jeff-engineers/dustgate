@@ -58,11 +58,15 @@ int main() {
   using namespace busbank;
   printf("BB1 angles and counts\n");
   // Mirrored (2026-11-25): the servo counts the other way to a PWM servo, so a bigger angle is FEWER counts.
-  ok("0° is count 0", degToCounts(0) == 0);
+  ok("0° is the top of the turn, next to 1°, not a whole turn away", degToCounts(0) == 4095 && degToCounts(1) == 4085);
+  bool steady = true;
+  for (int d = 1; d < 360; d++) { const int gap = (int)degToCounts(d - 1) - (int)degToCounts(d); if (gap < 9 || gap > 12) steady = false; }
+  ok("one degree is one small step everywhere from 0 to 359", steady);
   ok("90° is a quarter turn, the PWM servo's way round", degToCounts(90) == 3072);
   ok("359° stays inside one turn", degToCounts(359) == 11 && degToCounts(400) == 1);
   ok("a reading comes back as the angle that was asked", (int)(countsToDeg(degToCounts(90)) + 0.5f) == 90
-       && (int)(countsToDeg(degToCounts(270)) + 0.5f) == 270 && countsToDeg(0) == 0.0f);
+       && (int)(countsToDeg(degToCounts(270)) + 0.5f) == 270 && countsToDeg(degToCounts(0)) < 0.5f);
+  ok("the far end of the turn reads as the far end", countsToDeg(0) > 359.0f && countsToDeg(0) < 360.0f);
 
   printf("BB2 a move runs to arrival, in position mode, and keeps its peak\n");
   {
@@ -79,6 +83,16 @@ int main() {
     b.want(4, 0, "valve", "closed"); runUntilEnd(b, now);
     int modes = 0; for (auto& l : bus.log) if (l == "mode 4") modes++;
     ok("...and the mode is not written again", modes == 1);
+  }
+
+  {
+    // Settled a few counts past the end of the turn, the encoder reads from the other end: still there, not a turn away.
+    FakeBus bus; bus.servos[4].pos = 4000; busbank::Bank b(bus);
+    uint32_t now = 1000;
+    b.want(4, 0, "valve", "open"); b.tick(now += 10);
+    bus.servos[4].pos = bus.servos[4].goal = 3;
+    Ended e = runUntilEnd(b, now);
+    ok("a hair past the end of the turn counts as arrived", e.any && !e.err);
   }
 
   printf("BB3 one at a time\n");

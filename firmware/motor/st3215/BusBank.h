@@ -62,12 +62,23 @@ static const uint32_t kSilentMs      = 1000;   // a moving servo that has not an
 // other way round, so with counts = degrees every serial gate in the shop turned backwards against its PWM twin mounted
 // the same way. Mirrored HERE, both ways, so every angle above the board (the layout, the brain, the app, the BUS
 // report) means one direction for every servo. Positions set before this change point the other way: set them again.
+//
+// 0° IS COUNT 4095, NEVER COUNT 0. A servo in position mode travels straight along 0..4095 and cannot cross from one end
+// to the other, so an angle that lands on the wrong end sends it a whole turn round the long way (into a valve's stops).
+// Count 0 sits just past 359°, so the scale runs one way with no jump in it.
 inline uint16_t degToCounts(int deg) {
-    long c = ((long)deg * 4096L + 180L) / 360L;
-    c = c < 0 ? 0 : c > 4095 ? 4095 : c;
-    return (uint16_t)((4096L - c) % 4096L);
+    long c = 4096L - ((long)deg * 4096L + 180L) / 360L;
+    return (uint16_t)(c < 1 ? 1 : c > 4095 ? 4095 : c);
 }
-inline float countsToDeg(uint16_t c) { return (float)((4096u - (c % 4096u)) % 4096u) * 360.0f / 4096.0f; }
+inline float countsToDeg(uint16_t c) {
+    const uint16_t in = c % 4096u;
+    return (float)(4096u - (in ? in : 1u)) * 360.0f / 4096.0f;
+}
+/** How far apart two readings are on the circle: a servo settled a hair past the end reads from the other end. */
+inline int countsApart(uint16_t a, uint16_t b) {
+    const int d = a > b ? a - b : b - a;
+    return d > 2048 ? 4096 - d : d;
+}
 
 /** What a finished move says: where it was going and, if it did not get there, why — in a sentence for a person. */
 struct Ended {
@@ -116,8 +127,7 @@ public:
         k->last = r; k->lastOk = true;
         const int mag = r.load < 0 ? -r.load : r.load;
         if (mag > _peak) _peak = mag;
-        const int err = (int)r.pos - (int)_cur.goal;
-        if ((err < 0 ? -err : err) <= kArriveCounts && !r.moving) { finish(out, nullptr); return out; }
+        if (countsApart(r.pos, _cur.goal) <= kArriveCounts && !r.moving) { finish(out, nullptr); return out; }
         if ((int32_t)(now - _deadlineMs) >= 0) finish(out, "the valve's servo stopped short of where it was sent - check the valve isn't jammed");
         return out;
     }
