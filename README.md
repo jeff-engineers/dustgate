@@ -51,6 +51,9 @@ Update it in the same session as the bench that proves something.
   saved. Since then both serial gates have routed for their tools in everyday use (Jeff, 2026-12-23), on the firmware
   tagged `shop-2026-11-25`; not yet run on the build after it.
   2026-12-23: with the wrap fix (updated over WiFi), a serial servo steps through 0° without swinging a turn round (Jeff).
+- **A serial servo keeps a new middle position** (2026-12-23, the bus bench console, one ST3215 at 12.1 V): `sethome` at
+  position 1003 made that spot 2048, it still read 2048 after the 12 V was cut and restored, and it moved to 2500 and back
+  to 2051. One servo; the node firmware does not use this yet.
 - **The ball valve's load on an ST3215** (the bus bench console, `xiao_c5_bus_bench`, 12 V): the prototype valve needs
   about 0.7 kg·cm (15.6% peak coupled vs 13.2% uncoupled, 2026-11-01); the new design reads about 20% peak, gross,
   2026-11-12. Not yet measured: a valve on a duct with the collector pulling.

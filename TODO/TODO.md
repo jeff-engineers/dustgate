@@ -226,9 +226,10 @@ node — its servos share one brick, and the wire-length limit assumes only the 
      baud. Then the same total as **two branches** off one board (a Y-splitter; jeff, 2026-11-01: the bus is
      parallel, so a board can chain both ways): each moving servo is then nearer the board, but the data wire is as long. Then the same with 12 V and ground on separate 18 AWG.
   3. **Numbering** (what the wizard will do): `scan`, `setid 2`, plug in the next factory-fresh servo, `setid 3`.
-  4. **Home** (a valve's encoder is absolute within a turn; no sweep): turn the valve by hand to closed with `torque off`,
-     `sethome`, power-cycle the servo, `read` — it should say 2048. `sethome` is Feetech's documented "write 128 to the
-     torque register", not yet confirmed on our ST3215; the command reads back and says whether it took.
+  4. **Home** — DONE 2026-12-23: `sethome` takes on our ST3215 and survives a power cycle (README). Next: the setup page
+     in `docs/mockups/servo-dial.html`. The node sets the middle when the pointer is lined up (torque off first), which
+     puts the 359°/0° end of its turn away from the gate's travel, and checks at start-up that the servo still has it: if
+     not, the gate says it needs lining up again rather than moving.
   5. **Can a hard stop replace the slider's endstops?** (2026-11-17, compiled only.) A rigid block at each rail end,
      `stepmode on` + power-cycle + `torque on`, then `stallhome -1` (and `+1` for the far end): seats against the stop at
      25 % torque, backs off 20 mm and drives in again 10 times, and prints the spread. Note: the spread (under ~0.5 mm =
