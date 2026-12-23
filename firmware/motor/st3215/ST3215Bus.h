@@ -66,6 +66,9 @@ enum : uint8_t {
     ST_REG_BAUD            = 6,    // EEPROM, 1 byte (index, not a baud)
     ST_REG_MIN_ANGLE       = 9,    // EEPROM, 2 bytes — BOTH at 0 is required by mode 3
     ST_REG_MAX_ANGLE       = 11,   // EEPROM, 2 bytes
+    // EEPROM, 2 bytes, sign in bit 11: what the servo adds to its reading, set by its own set-middle command. From
+    // Feetech's memory table, accepted on the table saw servo (2026-12-23); BusBank::centre() refuses if it does not change.
+    ST_REG_CORRECTION      = 31,
     ST_REG_MODE            = 33,   // EEPROM, 1 byte: 0 = position, 1 = wheel, 2 = PWM, 3 = step
     ST_REG_TORQUE_ENABLE   = 40,
     ST_REG_ACCELERATION    = 41,

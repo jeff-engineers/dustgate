@@ -9,6 +9,8 @@ export function unchain(doc: object, gateId: string): void;
 export function unwireGate<T extends object>(doc: T, gateId: string): T;
 export function wireGate<T extends object>(doc: T, gateId: string, boardId: string, where: { channel: number } | { bus: number }): T;
 export function setServoNumber<T extends object>(doc: T, gateId: string, n: number): T;
+/** Give a gate servo `n`, leaving whichever gate had it with none. */
+export function takeServo<T extends object>(doc: T, gateId: string, n: number): T;
 /** Put an edited copy of an element back in its system, by id. False when no system holds it. */
 export function replaceElement(doc: object, updated: { id: string }): boolean;
 export function isWired(gate: { controllerId?: string } | null | undefined): boolean;

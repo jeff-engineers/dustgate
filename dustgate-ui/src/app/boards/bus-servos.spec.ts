@@ -1,5 +1,5 @@
 /** Bus servos on the Boards page, cases BS1–BS3. Plain TypeScript — run with `npm test`. */
-import { busGatesOfMachine, busServoLines, usualLoad } from './bus-servos';
+import { busGatesOfMachine, busServoLines, looseServos, usualLoad } from './bus-servos';
 import type { ConfigurableSelector } from '../gates/selector-types';
 import type { BusServoState } from '../services/bus-types';
 
@@ -22,6 +22,19 @@ const slider = (id: string, bus: number): ConfigurableSelector => ({
 const rep = (id: number, history: number[], ok = true): BusServoState => ({
   id, ok, peak: history[history.length - 1] ?? 0, missed: 0, reads: 10, moves: history.length, history,
 });
+
+group('BS0 a servo is free when no gate uses it, not when it is new');
+{
+  const miter = valve('miter', 2), saw = valve('saw'), sander = valve('sander', 5);
+  const on = (ids: number[]) => looseServos(ids, [miter, saw, sander], 'saw');
+  const used = (ids: number[]) => on(ids).used.map((u) => `${u.bus}:${u.gate.id}`).join();
+  ok('one out of the box is free', on([1, 2]).loose.join() === '1');
+  ok('so is one with a number no gate holds', on([2, 4]).loose.join() === '4');
+  ok('both are offered', on([1, 2, 4]).loose.join() === '1,4');
+  ok('one a gate holds is not free, and the gate is named so it can be taken', on([2]).loose.length === 0 && used([2]) === '2:miter');
+  ok("so is one whose gate is on another board", used([2, 5]) === '2:miter,5:sander');
+  ok("the gate's own servo is neither", looseServos([2], [miter, saw], 'miter').used.length === 0);
+}
 
 group('BS1 what it usually needs');
 ok('nothing to say before three earlier moves', usualLoad([15, 16, 30]) === null);

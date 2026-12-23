@@ -465,6 +465,10 @@ function validateTopology(t, opts = {}) {
       const sv = sel.servo || {};
       if (sv.referenceAngle !== undefined && typeof sv.referenceAngle !== 'number')
         err('selector', 'servo.referenceAngle must be a number', ref);
+      // centre: the middle its serial servo was given when it was lined up (nodelink.js servo() 'centre'), in the servo's own
+      // counts. Every move carries it, and the board refuses if the servo no longer has it.
+      if (sv.centre !== undefined && (!Number.isInteger(sv.centre) || Math.abs(sv.centre) > 2047))
+        err('selector', 'servo.centre must be a whole number, -2047..2047', ref);
       if (sv.detented !== undefined && typeof sv.detented !== 'boolean')
         err('selector', 'servo.detented must be a boolean', ref);
       // reversed: a UI-only hint captured during calibration — the servo sits behind

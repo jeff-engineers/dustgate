@@ -57,6 +57,7 @@ const SUITES = [
   ['services/failure.spec.js', 'failure'],
   ['services/plug-name.spec.js', 'plug-name'],
   ['gates/selector-types.spec.js', 'selector-types'],
+  ['gates/serial-setup.spec.js', 'serial-setup'],
   ['tools/outlet-match.spec.js', 'outlet-match'],
   ['tools/deep-link.spec.js', 'deep-link'],
   ['tools/collector-doc.spec.js', 'collector-doc'],

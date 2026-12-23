@@ -241,6 +241,17 @@ inline bool servoIsCalibrated(JsonObjectConst sel) {
   return !sv.isNull() && sv.containsKey("referenceAngle");
 }
 
+// Why a servo gate cannot be driven yet, in words for a person: no servo (never given one, or it was taken for another
+// gate, shop-edit.js takeServo), or no positions. nullptr when it is set up, or is not a servo gate.
+inline const char* notSetUp(JsonObjectConst sel) {
+  const char* kind = sel["kind"] | "";
+  if (strcmp(kind, "servoGate") != 0 && strcmp(kind, "servoManifold") != 0) return nullptr;
+  JsonObjectConst sv = sel["servo"];
+  if (!sv.containsKey("bus") && !sv.containsKey("channel")) return "it has no servo. Give it one from its board on the Boards page";
+  if (!servoIsCalibrated(sel)) return "its positions aren't set. Set them on the Gates page";
+  return nullptr;
+}
+
 // Servo command angle for a selector state: referenceAngle + offsetDeg, clamped.
 // Returns INT32_MIN if the selector isn't a servo or the state has no offset.
 inline int servoCommandAngle(JsonObjectConst sel, const char* stateId) {

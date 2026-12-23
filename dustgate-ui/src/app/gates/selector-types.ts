@@ -23,6 +23,9 @@ export interface ServoBlock {
   bus?: number;
   /** Absolute servo angle at which the reference state is exact. Absent = uncalibrated. */
   referenceAngle?: number;
+  /** The middle a serial servo was given when its pointer was lined up, as the servo keeps it. The board checks it on every
+   *  move, so a servo swapped or lined up again since is not driven on old numbers. Absent = never lined up. */
+  centre?: number;
   /** UI hint: the servo sits behind this gate, so a "right" nudge turns the handle left.
    *  Captured by the direction check; firmware never reads it. */
   reversed?: boolean;

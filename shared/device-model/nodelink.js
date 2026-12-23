@@ -86,7 +86,10 @@ const MAX_BUS_ANGLE = 359;
 /** How often a bus board sends BUS unprompted; it also sends one as each move ends. PAIR: kBusReportMs. */
 const BUS_REPORT_MS = 10000;
 /** SERVO operations. PAIR: kServoOps (NodeLink.h), in this order. */
-const SERVO_OPS = ['find', 'assign', 'wiggle', 'torque', 'reset', 'scan'];
+const SERVO_OPS = ['find', 'assign', 'wiggle', 'torque', 'reset', 'scan', 'centre'];
+/** The largest correction a bus servo keeps for its own middle, in its counts, either way. PAIR: kMaxServoCentre. */
+const MAX_SERVO_CENTRE = 2047;
+const centreOk = (n) => Number.isInteger(n) && Math.abs(n) <= MAX_SERVO_CENTRE;
 /** What `find` heard on number 1: nothing, one servo, or several at once (their replies collide). */
 const SERVO_FOUND = ['none', 'one', 'garbled'];
 const busIdOk = (n) => Number.isInteger(n) && n >= MIN_BUS_ID && n <= MAX_BUS_ID;
@@ -267,6 +270,8 @@ const RECONNECT_MAX_MS = 15000;
  * @property {number} [channel]    a PWM servo: which channel. Exactly one of channel and bus.
  * @property {number} [bus]         a bus servo or slider: its number (MIN_BUS_ID..MAX_BUS_ID)
  * @property {'servo'|'linear'} drive
+ * @property {number} [centre]      a bus gate: the middle its servo must still have (servo.centre in the layout, 0 when it was
+ *                                  never lined up). The board refuses the move if the servo's own differs. Absent = unchecked (a jog).
  * @property {number} [angle]       drive==='servo': absolute degrees, 0–180 (PWM) or 0–MAX_BUS_ANGLE (bus)
  * @property {number} [positionMm]  drive==='linear': absolute mm from the datum
  * @property {boolean}[home]        drive==='linear' only: find the datum AGAIN before this move, even if the node has one.
@@ -433,6 +438,7 @@ function set(seq, sel, stateId, realization, opts = {}) {
   if (isServo) {
     f.angle = realization;
     f.holdAtRest = !!(sel.servo && sel.servo.holdAtRest);
+    if (f.bus !== undefined) f.centre = block.centre || 0;
     if (f.channel !== undefined && opts.minUs !== undefined && opts.maxUs !== undefined) { f.minUs = opts.minUs; f.maxUs = opts.maxUs; }
   } else {
     f.positionMm = realization;
@@ -508,7 +514,7 @@ function config(seq, sensors, failsafe) {
     const at = (c) => (c.bus !== undefined ? { bus: c.bus } : { channel: c.channel });
     const fs = { closeAfterMs: failsafe.closeAfterMs, close: (failsafe.close || []).map((c) => (c.drive === 'linear'
       ? { drive: 'linear', ...at(c), positionMm: c.positionMm }
-      : { drive: 'servo', ...at(c), angle: c.angle, holdAtRest: !!c.holdAtRest })) };
+      : { drive: 'servo', ...at(c), angle: c.angle, holdAtRest: !!c.holdAtRest, ...(c.bus !== undefined ? { centre: c.centre || 0 } : {}) })) };
     if (typeof failsafe.minUs === 'number' && typeof failsafe.maxUs === 'number') { fs.minUs = failsafe.minUs; fs.maxUs = failsafe.maxUs; }
     // The collector's board only: press the remote OFF when the clamp says the blower runs (D-85 piece 4). The press is
     // resolved like a PRESS frame; `sensorId` is the clamp it judges by, opaque like every sensorId.
@@ -743,6 +749,10 @@ function pong() {
  *   torque {bus,on} hold (on) or relax (off) that servo; relaxed, it can be turned by hand
  *   reset  {bus}    give that servo back the number BUS_ID_UNASSIGNED
  *   scan            list every number that answers, in the reply's `ids`
+ *   centre {bus}    make where that servo stands now the middle of its turn (saved in the servo; it does not move). The
+ *                   reply's `centre` is the correction the servo now keeps, which the layout records (servo.centre) and
+ *                   every SET for that gate carries, so a servo that was swapped, reset or centred again since is
+ *                   refused rather than sent to an angle that no longer means the same place.
  *
  * The numbers come from the brain, which owns them (they are shop-wide, tied to gates in the layout); a node interprets
  * nothing, it only does what it is told on its own bus. A board does one thing at a time: a SERVO that arrives during a
@@ -759,6 +769,7 @@ function servoReply(seq, ok, extra = {}) {
   if (!ok && extra.err) f.err = String(extra.err).slice(0, MAX_STATE_ERR_LEN);
   if (extra.found !== undefined) f.found = extra.found;
   if (extra.ids !== undefined) f.ids = extra.ids;
+  if (extra.centre !== undefined) f.centre = extra.centre;
   return f;
 }
 /**
@@ -905,6 +916,7 @@ function validateFrame(f, direction) {
       // prevent: it would leave the secondary guessing where to point a valve.
       if (f.drive === 'servo') num('angle', 0, 'bus' in f ? MAX_BUS_ANGLE : 180);
       if ('bus' in f && ('minUs' in f || 'maxUs' in f)) errs.push('SET.minUs/maxUs are for a PWM servo');
+      if ('centre' in f && (!('bus' in f) || f.drive !== 'servo' || !centreOk(f.centre))) errs.push(`SET.centre is for a bus servo, -${MAX_SERVO_CENTRE}..${MAX_SERVO_CENTRE}`);
       if (f.drive === 'linear') num('positionMm', -10000, 10000);
       if ('home' in f && typeof f.home !== 'boolean') errs.push('SET.home must be true|false');
       if (f.home === true && f.drive !== 'linear') errs.push('SET.home is for a linear drive');
@@ -935,6 +947,7 @@ function validateFrame(f, direction) {
             if (c.drive === 'servo') {
               if (!Number.isInteger(c.angle) || c.angle < 0 || c.angle > maxAngle) errs.push(`${at}.angle out of range (0..${maxAngle})`);
               if (c.holdAtRest !== undefined && typeof c.holdAtRest !== 'boolean') errs.push(`${at}.holdAtRest must be a boolean`);
+              if ('centre' in c && (!('bus' in c) || !centreOk(c.centre))) errs.push(`${at}.centre is for a bus servo, -${MAX_SERVO_CENTRE}..${MAX_SERVO_CENTRE}`);
             } else if (c.drive === 'linear') {
               if (typeof c.positionMm !== 'number' || Number.isNaN(c.positionMm) || c.positionMm < 0) errs.push(`${at}.positionMm must be a number, 0 or more`);
             } else errs.push(`${at}.drive must be servo or linear`);
@@ -1086,7 +1099,7 @@ function validateFrame(f, direction) {
     case 'SERVO':
       num('seq', 0, Number.MAX_SAFE_INTEGER);
       if (!SERVO_OPS.includes(f.op)) { errs.push(`SERVO.op must be one of ${SERVO_OPS.join('|')}`); break; }
-      if (['wiggle', 'torque', 'reset'].includes(f.op) && !busIdOk(f.bus)) errs.push(`SERVO.bus must be a servo number ${MIN_BUS_ID}..${MAX_BUS_ID}`);
+      if (['wiggle', 'torque', 'reset', 'centre'].includes(f.op) && !busIdOk(f.bus)) errs.push(`SERVO.bus must be a servo number ${MIN_BUS_ID}..${MAX_BUS_ID}`);
       if (f.op === 'assign' && !busIdOk(f.to)) errs.push(`SERVO.to must be a servo number ${MIN_BUS_ID}..${MAX_BUS_ID}`);
       if (f.op === 'torque' && typeof f.on !== 'boolean') errs.push('SERVO.on must be a boolean');
       break;
@@ -1097,6 +1110,7 @@ function validateFrame(f, direction) {
       if (f.found !== undefined && !SERVO_FOUND.includes(f.found)) errs.push(`SERVOREPLY.found must be one of ${SERVO_FOUND.join('|')}`);
       if (f.ids !== undefined && (!Array.isArray(f.ids) || f.ids.length > 254 || !f.ids.every((n) => Number.isInteger(n) && n >= 0 && n <= 253)))
         errs.push('SERVOREPLY.ids must be a list of servo numbers');
+      if (f.centre !== undefined && !centreOk(f.centre)) errs.push('SERVOREPLY.centre out of range');
       break;
     case 'BUS':
       if (!Array.isArray(f.servos) || f.servos.length > MAX_BUS_SERVOS_PER_NODE) { errs.push(`BUS.servos must be a list of at most ${MAX_BUS_SERVOS_PER_NODE}`); break; }
@@ -1130,7 +1144,7 @@ module.exports = {
   MAX_RST_LEN, MAX_STATE_ERR_LEN, MAX_OTA_PATH, MIN_OTA_BYTES, MAX_OTA_BYTES, OTA_STATES,
   MAX_WHERE_IP_LEN, BEACON_PORT, REFUSE_REASONS, dialsIn, join, refuse, where,
   MIN_RF_TICK_US, MAX_RF_TICK_US, MAX_RF_REPEATS, pressesRf, watchesBin, press,
-  MAX_BUS_SERVOS_PER_NODE, BUS_ID_UNASSIGNED, MIN_BUS_ID, MAX_BUS_ID, MAX_BUS_ANGLE, BUS_REPORT_MS, SERVO_OPS, SERVO_FOUND,
+  MAX_BUS_SERVOS_PER_NODE, BUS_ID_UNASSIGNED, MIN_BUS_ID, MAX_BUS_ID, MAX_BUS_ANGLE, BUS_REPORT_MS, SERVO_OPS, MAX_SERVO_CENTRE, SERVO_FOUND,
   busIdOk, busServos, servo, servoReply, bus, pongWithLink,
   hello, welcome, withBootInfo, set, config, ack, state, sense, clamp, alert, ping, pong, ota, otaState, welcomeAccepted, clampsOn,
   validateFrame,

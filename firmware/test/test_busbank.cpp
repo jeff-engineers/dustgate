@@ -2,7 +2,9 @@
 // the stopped-short and not-answering faults, the peak load, the report, and numbering.
 #include <ArduinoJson.h>
 #include "../motor/st3215/BusBank.h"
+#include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <map>
 #include <string>
 #include <vector>
@@ -14,7 +16,7 @@ static void ok(const char* name, bool cond, const std::string& detail = "") {
 }
 
 // A fake bus: each servo goes a fixed number of counts toward its goal per read, and reports a load while it moves.
-struct FakeServo { uint16_t pos = 2048, goal = 2048; int load = 0; bool torque = false; bool positionMode = false; bool jammedAt = false; uint16_t jam = 0; };
+struct FakeServo { uint16_t pos = 2048, goal = 2048; int load = 0; bool torque = false; bool positionMode = false; bool jammedAt = false; uint16_t jam = 0; int correction = 0; bool forgets = false; bool numberStuck = false; };
 struct FakeBus : busbank::Port {
   std::map<int, FakeServo> servos;   // by number; two at one number = garbled
   std::map<int, int> atNumber;       // how many answer as each number
@@ -46,6 +48,16 @@ struct FakeBus : busbank::Port {
     if (!servos.count(from)) return false;
     servos[to] = servos[from]; servos.erase(from); atNumber.erase(from); return true;
   }
+  bool correction(uint8_t id, int& c) override { if (silent || !servos.count(id)) return false; c = servos[id].correction; return true; }
+  // As ours did on the bench (2026-12-23): it reads the middle where it stands, and its GOAL register is left alone.
+  bool setMiddle(uint8_t id) override {
+    if (!servos.count(id)) return false;
+    FakeServo& s = servos[id]; log.push_back(std::string("middle ") + std::to_string(id) + (s.torque ? " held" : " free"));
+    if (s.forgets) return true;
+    if (!s.numberStuck) s.correction += (int)s.pos - 2048;
+    s.pos = 2048; if (!s.torque) s.goal = 2048;
+    return true;
+  }
   void pause(uint32_t) override {}
 };
 
@@ -67,6 +79,34 @@ int main() {
   ok("a reading comes back as the angle that was asked", (int)(countsToDeg(degToCounts(90)) + 0.5f) == 90
        && (int)(countsToDeg(degToCounts(270)) + 0.5f) == 270 && countsToDeg(degToCounts(0)) < 0.5f);
   ok("the far end of the turn reads as the far end", countsToDeg(0) > 359.0f && countsToDeg(0) < 360.0f);
+
+  printf("BB1b lining up: the middle, and the check on every gate move\n");
+  {
+    FakeBus bus; bus.servos[4].pos = bus.servos[4].goal = 1003; bus.servos[4].torque = true; busbank::Bank b(bus);
+    int counts = 0; const char* err = nullptr; uint32_t now = 1000;
+    ok("where it stands becomes the middle", b.centre(4, counts, err) && bus.servos[4].pos == 2048 && counts == 1003 - 2048);
+    ok("...with the servo let go first", std::count(bus.log.begin(), bus.log.end(), "middle 4 free") == 1);
+    ok("...then holding where it stands, sent nowhere", bus.servos[4].torque && bus.servos[4].goal == 2048);
+    ok("the middle is 180°, with half a turn either side", (int)(countsToDeg(2048) + 0.5f) == 180);
+    b.want(4, 270, "valve", "closed", &counts);
+    ok("a gate move with the right middle runs", !runUntilEnd(b, now).err && bus.servos[4].pos == degToCounts(270));
+    const int other = counts + 5; const uint16_t before = bus.servos[4].goal;
+    b.want(4, 180, "valve", "open", &other);
+    const Ended e = runUntilEnd(b, now);
+    ok("one with another middle is refused, and nothing turns", e.err && std::string(e.err).find("line its pointer up again") != std::string::npos && bus.servos[4].goal == before);
+    ok("...in a sentence that fits a STATE", e.err && std::strlen(e.err) <= topo::nodelink::kMaxStateErrLen);
+    b.want(4, 180, "__jog", "__jog");
+    ok("a setup jog is not checked", !runUntilEnd(b, now).err);
+  }
+  {
+    FakeBus bus; bus.servos[4].pos = bus.servos[4].goal = 1003; bus.servos[4].forgets = true; busbank::Bank b(bus);
+    int counts = 0; const char* err = nullptr;
+    ok("a servo that does not take it is an error", !b.centre(4, counts, err) && err);
+    bus.servos[4].forgets = false; bus.servos[4].numberStuck = true; err = nullptr;
+    ok("so is one whose number does not change: a swap could not be noticed", !b.centre(4, counts, err) && err);
+    err = nullptr;
+    ok("so is one that is not there", !b.centre(9, counts, err) && err);
+  }
 
   printf("BB2 a move runs to arrival, in position mode, and keeps its peak\n");
   {

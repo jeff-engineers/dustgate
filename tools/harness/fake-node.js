@@ -18,6 +18,7 @@ class FakeNode {
     this.channels = o.channels ?? 2;
     this.busServos = o.busServos ?? 6;
     this.at = {};          // 'ch0' / 'bus7' → last angle commanded
+    this.middle = {};      // servo number → the correction it keeps for its middle; lives in the servo, so a reflash keeps it
     this.gateAt = {};      // selectorId → stateId it last arrived at
     this.sets = [];        // every SET, in order
     this.refused = [];     // every SET this board turned down, with why
@@ -82,8 +83,17 @@ class FakeNode {
       case 'PING': this._send(NL.pong()); return;
       case 'CONFIG': this._send(NL.ack(f.seq, true)); return;
       case 'SET': return this._onSet(f);
+      case 'SERVO': return this._onServo(f);
       default: return;   // anything else a real node would ignore
     }
+  }
+
+  /** Line a servo up: wherever it stands becomes its middle, and its correction changes (BusBank::centre()). */
+  _onServo(f) {
+    if (this.kind !== 'bus' || f.op !== 'centre') return this._send(NL.servoReply(f.seq, false, { err: 'not something this fake does' }));
+    this.middle[f.bus] = (this.middle[f.bus] || 0) + 137;
+    this.at[`bus${f.bus}`] = 180;
+    this._send(NL.servoReply(f.seq, true, { centre: this.middle[f.bus] }));
   }
 
   _onSet(f) {
@@ -99,6 +109,13 @@ class FakeNode {
       return;
     }
     this._send(NL.ack(f.seq, true));
+    // As the board does: accepted, then not moved, because its servo no longer has the middle the layout was set up on.
+    if (f.centre !== undefined && f.centre !== (this.middle[f.bus] || 0)) {
+      const err = 'its servo was changed or turned since it was set up - line its pointer up again on the Gates page';
+      this.refused.push({ selectorId: f.selectorId, why: err });
+      this._send(NL.state(f.selectorId, f.stateId, false, err));
+      return;
+    }
     const key = f.bus !== undefined ? `bus${f.bus}` : `ch${f.channel}`;
     this.at[key] = f.angle;
     this.gateAt[f.selectorId] = f.stateId;

@@ -59,4 +59,5 @@ Mockups for screens that have shipped. The app is the record of what was built a
 - [`problems.html`](problems.html) — the Live view problems list
 - [`rf-address.html`](rf-address.html) — the remote-matching step in the collector sheet
 - [`save-and-errors.html`](save-and-errors.html) — the canvas save bar and services/failure.ts (D-84)
+- [`servo-dial.html`](servo-dial.html) — setting up a gate on a serial servo (D-89)
 - [`shop-status-chips.html`](shop-status-chips.html) — the Live view status chips — its decision log is history now

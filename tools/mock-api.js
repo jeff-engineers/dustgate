@@ -367,7 +367,11 @@ function handler(req, res) {
         else b.set(data.to, { deg: 0, history: [] });
       } else if (data.op === 'reset') b.delete(data.bus);
       else if (data.op === 'scan') reply.ids = [1, ...b.keys()];
-      else if (data.op !== 'wiggle' && data.op !== 'torque') return json(res, { error: 'unknown servo op' }, 400);
+      else if (data.op === 'centre') {
+        const s = b.get(data.bus);
+        if (!s) reply = { t: 'SERVOREPLY', seq, ok: false, err: 'that servo is not answering' };
+        else { s.centre = Math.max(-2047, Math.min(2047, (s.centre || 0) + Math.round((180 - s.deg) * 4096 / 360))); s.deg = 180; reply.centre = s.centre; }
+      } else if (data.op !== 'wiggle' && data.op !== 'torque') return json(res, { error: 'unknown servo op' }, 400);
       console.log(`[SERVO] ${host} ${data.op}${data.to ? ' -> ' + data.to : ''}${data.bus ? ' servo ' + data.bus : ''}`);
       (servoReplies[host] || (servoReplies[host] = new Map())).set(seq, reply);
       json(res, { seq });
@@ -378,6 +382,8 @@ function handler(req, res) {
     const r = (servoReplies[bareHost(q.get('controllerId') || '')] || new Map()).get(Number(q.get('seq')));
     return json(res, r ? { done: true, reply: r } : { done: false });
   }
+  // Nothing here takes time to move, so a setup move has always finished.
+  if (pathname === '/api/linear/state' && req.method === 'GET') return json(res, { moving: false });
   if (pathname === '/api/servo/jog' && req.method === 'POST') {
     return body(req, data => {
       // A bus servo, by number: it moves there, and the move's peak joins its history.

@@ -41,6 +41,7 @@
     "src/app/services/failure.spec.ts",
     "src/app/services/plug-name.spec.ts",
     "src/app/gates/selector-types.spec.ts",
+    "src/app/gates/serial-setup.spec.ts",
     "src/app/tools/outlet-match.spec.ts",
     "src/app/tools/deep-link.spec.ts",
     "src/app/tools/collector-doc.spec.ts",

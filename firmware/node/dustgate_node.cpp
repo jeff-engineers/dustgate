@@ -225,6 +225,22 @@ struct NodeBusPort : busbank::Port {
         if (mode != 0 || lo != 0 || hi != ST_POS_MAX) Serial.printf("[BUS] servo %u set to position mode\n", id);
         return true;
     }
+    bool correction(uint8_t id, int& counts) override {
+        uint16_t raw = 0;
+        if (!b().read16(id, ST_REG_CORRECTION, &raw)) return false;
+        counts = (raw & 0x800) ? -(int)(raw & 0x7FF) : (int)(raw & 0x7FF);
+        return true;
+    }
+    bool setMiddle(uint8_t id) override {
+        // 128 is a command, not a value that stays, so this is not writeEeprom8() (which reads it back). Proven with a power
+        // cut on the bench, 2026-12-23. BusBank::centre() judges by the position.
+        if (!b().eepromUnlocked(id, true)) return false;
+        delay(5);
+        const bool sent = b().write8(id, ST_REG_TORQUE_ENABLE, 128);
+        delay(20);
+        b().eepromUnlocked(id, false);
+        return sent;
+    }
     bool renumber(uint8_t from, uint8_t to) override {
         // By hand, not writeEeprom8(): that re-locks and reads back at the OLD number, which stops answering the moment
         // the write lands. Unlock at the old number, write, then lock at the new one.
@@ -1966,7 +1982,7 @@ static void tickFailsafe() {
 #endif
 #if HAS_LINEAR
         if (g.isServo && g.bus) {
-            g_bank.want((uint8_t)g.bus, g.angle, "failsafe", "closed");
+            g_bank.want((uint8_t)g.bus, g.angle, "failsafe", "closed", g.hasCentre ? &g.centre : nullptr);
             Serial.printf("[FAILSAFE] bus servo %d -> %ddeg (closed)\n", g.bus, g.angle);
         }
         if (!g.isServo) {
@@ -2048,6 +2064,14 @@ static void runServoOrder() {
         Serial.printf("[SERVO] %u answer\n", (unsigned)n);
         break;
     }
+    case 6: {   // centre
+        const char* err = nullptr; int counts = 0;
+        const bool ok = g_bank.centre((uint8_t)o.bus, counts, err);
+        Serial.printf("[SERVO] %s (correction %d)\n", ok ? "middle set" : err, counts);
+        topo::nodelink::buildServoReply(doc.to<JsonObject>(), o.seq, ok, err);
+        if (ok) doc["centre"] = counts;
+        break;
+    }
     }
     String out; serializeJson(doc, out);
     sendToOwner(out);
@@ -2061,7 +2085,7 @@ static void tickBusBank() {
     for (BusSlot& sl : g_busSlots) if (sl.full) { in[nIn++] = sl.cmd; sl.full = false; }
     portEXIT_CRITICAL(&cmdMux);
     for (size_t i = 0; i < nIn; i++) {
-        if (!g_bank.want((uint8_t)in[i].bus, in[i].angle, in[i].selectorId, in[i].stateId)) {
+        if (!g_bank.want((uint8_t)in[i].bus, in[i].angle, in[i].selectorId, in[i].stateId, in[i].hasCentre ? &in[i].centre : nullptr)) {
             reportState(in[i].selectorId, in[i].stateId, false, "this board already drives six servos");
             continue;
         }

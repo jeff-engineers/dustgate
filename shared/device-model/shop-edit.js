@@ -114,6 +114,7 @@ function wireGate(doc, gateId, boardId, where) {
     b.chains[0].push(gateId);
   } else {
     g[key].channel = where.channel;
+    delete g[key].centre;   // a serial servo's own middle; a PWM servo has none
     // A PWM servo turns 180°: a whole-circle range left from a serial servo would let Set positions pick an angle the
     // board refuses (the Planer valve, 2026-11-25).
     if (typeof g[key].maxAngle === 'number' && g[key].maxAngle > 180) delete g[key].maxAngle;
@@ -136,6 +137,20 @@ function setServoNumber(doc, gateId, n) {
   g[key] = { ...(g[key] || {}), bus: n };
   delete g[key].channel;
   return doc;
+}
+
+/**
+ * Give gate `gateId` servo `n`, taking it off whichever gate has it now (Jeff, 2026-12-23). That gate stays where it is,
+ * on its board, with no servo; both gates' positions go, because they were set for a different servo on a different shaft.
+ */
+function takeServo(doc, gateId, n) {
+  if (!isGate(elementById(doc, gateId))) throw new Error(`no gate "${gateId}"`);
+  for (const e of elementsOf(doc)) {
+    const block = isGate(e) && (e.kind === 'linear' ? e.linear : e.servo);
+    if (!block || (e.id !== gateId && block.bus !== n)) continue;
+    delete block.bus; delete block.referenceAngle; delete block.centre;
+  }
+  return setServoNumber(doc, gateId, n);
 }
 
 /**
@@ -182,4 +197,4 @@ function replaceBoard(doc, oldId, newId, newBoard) {
   return doc;
 }
 
-module.exports = { REFS, refsTo, renameRefs, danglingRefs, unwireGate, wireGate, setServoNumber, replaceElement, isWired, replaceBoard, unchain };
+module.exports = { REFS, refsTo, renameRefs, danglingRefs, unwireGate, wireGate, setServoNumber, takeServo, replaceElement, isWired, replaceBoard, unchain };

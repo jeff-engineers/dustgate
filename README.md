@@ -53,7 +53,13 @@ Update it in the same session as the bench that proves something.
   2026-12-23: with the wrap fix (updated over WiFi), a serial servo steps through 0° without swinging a turn round (Jeff).
 - **A serial servo keeps a new middle position** (2026-12-23, the bus bench console, one ST3215 at 12.1 V): `sethome` at
   position 1003 made that spot 2048, it still read 2048 after the 12 V was cut and restored, and it moved to 2500 and back
-  to 2051. One servo; the node firmware does not use this yet.
+  to 2051. One servo.
+- **The serial gate setup page** (2026-12-23, the table saw gate on `dustgate-serial2`): lined up, its positions checked
+  and saved (Jeff). Not confirmed yet: its tool opening it afterwards, a manifold, and the "line its pointer up again"
+  refusal after a servo is swapped.
+- **Pairing a servo that isn't new** (2026-12-23, the table saw's ST3215 on `dustgate-serial2`): Add a servo had said no new
+  servo answered; the search for any servo no gate is using found it and tied it to its gate (Jeff). Not run: taking a
+  servo from another gate.
 - **The ball valve's load on an ST3215** (the bus bench console, `xiao_c5_bus_bench`, 12 V): the prototype valve needs
   about 0.7 kg·cm (15.6% peak coupled vs 13.2% uncoupled, 2026-11-01); the new design reads about 20% peak, gross,
   2026-11-12. Not yet measured: a valve on a duct with the collector pulling.
