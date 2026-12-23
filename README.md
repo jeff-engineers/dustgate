@@ -37,8 +37,8 @@ Update it in the same session as the bench that proves something.
   2026-11-01: Add a servo found a factory-fresh servo and numbered it (2), set-up moves from the app across its whole turn
   (about 70, each arriving, 19–21% peak load at 12.2 V, no missed reads in 2,300), the positions saved, and the board armed
   its fail-closed plan with the bus gate. The old PWM boards linked to the new brain unchanged (NodeLink stayed at
-  version 1). Not run yet: a tool routing the manifold from the Live page, a valve and the slider asked at once, a servo
-  unplugged mid-move, Replace a servo, two servos on one chain, and the bench console's fixed `setid`. Seen once and not
+  version 1). Not run yet: a valve and the slider asked at once, a servo unplugged mid-move, Replace a servo, and the
+  bench console's fixed `setid`. Seen once and not
   since: the board stopped acknowledging the brain for ~40 s just after a servo was numbered (now logged as `[LOOP] slow
   pass` if it recurs).
 - **Two serial servos on one bus board, through the Pi brain** (2026-11-25, dustgate-serial-1: the Manifold plugged
@@ -48,7 +48,9 @@ Update it in the same session as the bench that proves something.
   2,155 — the first sign of margin, not a fault (which length they happened at is not known). PWM on 4 ft was already
   worse (Jeff). Also seen the same day: serial servos turn the same way as PWM ones after the board's direction flip
   (updated over WiFi from the app), a serial valve reaches its full turn, and positions set on the Gates page stay
-  saved. Not run yet: a tool routing either gate.
+  saved. Since then both serial gates have routed for their tools in everyday use (Jeff, 2026-12-23), on the firmware
+  tagged `shop-2026-11-25`; not yet run on the build after it.
+  2026-12-23: with the wrap fix (updated over WiFi), a serial servo steps through 0° without swinging a turn round (Jeff).
 - **The ball valve's load on an ST3215** (the bus bench console, `xiao_c5_bus_bench`, 12 V): the prototype valve needs
   about 0.7 kg·cm (15.6% peak coupled vs 13.2% uncoupled, 2026-11-01); the new design reads about 20% peak, gross,
   2026-11-12. Not yet measured: a valve on a duct with the collector pulling.

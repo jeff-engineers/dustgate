@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<!-- Status (2026-12-03): MOCKUP, not built. Editing the shop on a phone as a LIST instead of on the canvas, with wiring and
+     sensing on each gate's own sheet (TODO.md, "Editing the shop on a phone"). Jeff's real shop, with no addresses. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shop List Editor</title>
+<style>
+/* VOICE a working tool, in the app's own look (dustgate-ui/src/styles.css tokens; the app is dark only)
+   IDEA the main duct runs down the page; what hangs off it is a row
+   PICTURE the pipe itself, with the collector at the top
+   COLOUR app ground and surfaces, amber for what needs doing
+   TYPE system, as the app
+   LAYOUT one column; nothing to drag, nothing smaller than a thumb */
+:root{color-scheme:dark;--bg:#111;--surface:#1e1e1e;--border:#2e2e2e;--text:#e8e8e8;--muted:#9a9a9a;--accent:#f0a500;--danger:#d94444;--success:#3cbe6e;--pipe:#4a4f55}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.page{max-width:440px;margin:0 auto;padding:0 16px 48px}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;gap:8px;padding:12px 0}
+h1{font-size:18px;margin:0;flex:1}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--border);background:#262626}
+.btn:disabled{opacity:.4;cursor:default}
+.go{background:var(--accent);border-color:var(--accent);color:#1a1200;font-weight:600}
+.red{color:#ff8080}
+.todo{display:block;width:100%;min-height:44px;text-align:left;border:0;border-radius:10px;background:#2b2206;color:#ffc84a;padding:10px 14px;margin:0 0 14px}
+.ok{background:#12251a;color:#7fdca0}
+.top{display:flex;align-items:center;gap:12px;background:#24202e;border:1px solid #4a4160;border-radius:14px;padding:12px 14px;font-weight:600}
+.top svg{flex:none}
+.top small{display:block;font-weight:400;color:var(--muted)}
+ul{list-style:none;margin:0;padding:0 0 0 38px;position:relative}
+ul::before{content:"";position:absolute;left:12px;top:0;bottom:22px;width:14px;background:linear-gradient(90deg,#33373c,#6b727a 40%,#3a3f45)}
+ul ul{padding-left:34px;margin-top:4px}
+.stop{position:relative}
+.stop::before{content:"";position:absolute;left:-14px;top:24px;width:16px;height:12px;background:linear-gradient(#6b727a,#3a3f45)}
+.card{position:relative;display:flex;align-items:center;gap:10px;width:100%;min-height:60px;text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:10px 14px}
+.card span{flex:1}
+.card b{display:block;font-size:17px;font-weight:600;overflow-wrap:anywhere}
+.card small{display:block;font-size:13.5px;color:var(--muted)}
+.card .need{color:var(--accent)}
+.card i{color:var(--muted);font-style:normal;font-size:22px}
+.gap{position:relative;height:44px}
+.add{position:absolute;left:-41px;top:0;width:44px;height:44px;border:0;background:none;display:grid;place-items:center}
+.add::before{content:"+";display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--bg);border:2px solid var(--accent);color:var(--accent);font-size:19px;line-height:1}
+.add.end{width:auto;display:flex;align-items:center;gap:10px;color:var(--accent);padding:0 12px 0 9px}
+.here{width:100%;height:40px;border:2px dashed var(--accent);border-radius:12px;background:none;color:var(--accent)}
+.moving .card{opacity:.55;pointer-events:none}
+.notes{margin-top:34px;padding-top:18px;border-top:1px solid var(--border);color:#bbb;font-size:15px}
+.notes h2{font-size:16px;color:var(--text);margin:0 0 6px}
+.notes h2+ul{margin-bottom:16px}
+.notes ul{padding:0 0 0 18px;list-style:disc}
+.notes ul::before{display:none}
+dialog{width:100%;max-width:440px;max-height:88dvh;margin:auto auto 0;overflow:auto;background:#191919;color:var(--text);border:1px solid var(--border);border-bottom:0;border-radius:18px 18px 0 0;padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.dh{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.dh h2{flex:1;font-size:18px;margin:0;overflow-wrap:anywhere}
+.box{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.box h3{font-size:15px;margin:0 0 8px}
+label{display:block;font-size:14px;color:var(--muted);margin:8px 0 4px}
+input,select{width:100%;height:46px;border-radius:10px;border:1px solid #444;background:#111;padding:0 12px;font-size:16px}
+.line{display:flex;align-items:center;gap:10px;min-height:48px;margin-top:8px}
+.line span{flex:1}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.row .btn{flex:1 1 130px}
+.pick{display:block;width:100%;text-align:left;margin-bottom:8px;padding:12px 14px;border-radius:14px;border:1px solid var(--border);background:var(--surface)}
+.pick small{display:block;color:var(--muted);font-size:14px}
+p{margin:0 0 12px}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="bar" id="bar"></div>
+  <div id="list"></div>
+  <div class="notes">
+    <h2>Things to try</h2>
+    <ul>
+      <li>Tap the Miter Saw and move its gate to another board.</li>
+      <li>Tap a + on the duct and add a tool.</li>
+      <li>Move the Drum Sander to the far end of the duct.</li>
+      <li>Add a side run, then put a gate on it.</li>
+    </ul>
+    <h2>What I'd like to know</h2>
+    <ul>
+      <li>Plain splits in the duct aren't shown, because nothing on them moves. Do you miss them?</li>
+      <li>A gate and its tool share one row. Is that right, or do you think of them separately?</li>
+    </ul>
+    <p>This is a mockup. Nothing here reaches your shop, and reloading starts it over. The boards and wiring are from your 25 November backup.</p>
+  </div>
+</div>
+<dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+<script>
+{
+const BOARDS = {
+  planer: { n: 'Planer board', kind: 'pwm', max: 2 },
+  sander: { n: 'Drum sander board', kind: 'pwm', max: 2 },
+  s1: { n: 'Serial 1', kind: 'serial', max: 6 },
+  s2: { n: 'Serial 2', kind: 'serial', max: 6 },
+};
+const SENSE = { plug: 'Its smart plug', clamp: 'A current clamp', '': 'I switch it on myself' };
+const KIND = { valve: 'Ball valve', manifold: 'Manifold', split: 'Side run' };
+const tool = (n, s = '') => ({ n, s });
+const gate = (id, k, board, ...outs) => ({ id, k, board, servo: true, set: true, outs, run: [] });
+let run = [
+  gate(1, 'valve', 'planer', tool('Planer', 'clamp')),
+  gate(2, 'valve', 'planer', tool('Table Saw', 'plug')),
+  gate(3, 'valve', 'sander', tool('Drum Sander')),
+  gate(4, 'manifold', 's1', tool('Router Table', 'plug'), tool('Jointer', 'plug')),
+  gate(5, 'valve', 's1', tool('Miter Saw', 'plug')),
+];
+let next = 6, past = [], dirty = false, moving = 0, view = null;
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const all = (l = run) => l.flatMap((g) => [g, ...all(g.run)]);
+const find = (id) => all().find((g) => g.id === id);
+const listOf = (id) => [run, ...all().map((g) => g.run)].find((l) => l.some((g) => g.id === id));
+const used = (b) => all().filter((g) => g.board === b).length;
+const name = (g) => g.k === 'split' ? (g.n || 'Side run') : g.outs.map((o) => o.n || 'New tool').join(' & ');
+const needs = (g) => g.k === 'split' ? (g.run.length ? '' : 'Nothing on it yet')
+  : !g.board ? 'Not wired to a board' : !g.servo ? 'Find its servo' : !g.set ? 'Set its positions' : '';
+const keep = () => { past.push(JSON.stringify(run)); dirty = true; };
+
+function gap(parent, list, i) {
+  if (moving) {
+    const at = list.findIndex((g) => g.id === moving);
+    if (at >= 0 && (i === at || i === at + 1)) return '<li class="gap"></li>';
+    return `<li class="gap"><button class="here" data-a="drop" data-p="${parent}" data-i="${i}">Put it here</button></li>`;
+  }
+  const end = i === list.length;
+  return `<li class="gap"><button class="add${end ? ' end' : ''}" data-a="add" data-p="${parent}" data-i="${i}" aria-label="Add here">${end ? 'Add to the end' : ''}</button></li>`;
+}
+function rows(list, parent) {
+  return `<ul>${list.map((g, i) => gap(parent, list, i) + stop(g)).join('')}${gap(parent, list, list.length)}</ul>`;
+}
+function stop(g) {
+  const need = needs(g);
+  const how = g.k === 'split' ? 'Its own branch of duct' : `${KIND[g.k]}${g.board ? ' on ' + BOARDS[g.board].n : ''}`;
+  return `<li class="stop" id="g${g.id}"><button class="card" data-a="open" data-id="${g.id}"><span><b>${esc(name(g))}</b><small>${esc(how)}</small>${need ? `<small class="need">${need}</small>` : ''}</span><i aria-hidden="true">›</i></button>${g.k === 'split' && g.id !== moving ? rows(g.run, g.id) : ''}</li>`;
+}
+function draw() {
+  const open = all().filter(needs);
+  $('bar').innerHTML = moving
+    ? `<h1>Move ${esc(name(find(moving)))}</h1><button class="btn" data-a="stopmove">Cancel</button>`
+    : `<h1>Shop layout</h1><button class="btn" data-a="undo" ${past.length ? '' : 'disabled'}>Undo</button><button class="btn go" data-a="save" ${dirty ? '' : 'disabled'}>${dirty ? 'Save' : 'Saved'}</button>`;
+  $('list').className = moving ? 'moving' : '';
+  $('list').innerHTML = (moving ? '' : open.length
+    ? `<button class="todo" data-a="jump" data-id="${open[0].id}">${open.length === 1 ? '1 thing' : open.length + ' things'} to finish. Show me</button>`
+    : '<div class="todo ok">Every gate is wired and set.</div>')
+    + `<div class="top"><svg width="38" height="46" viewBox="0 0 38 46" aria-hidden="true"><rect x="5" y="2" width="28" height="15" rx="3" fill="#8f84ad"/><path d="M5 17h28L23 36h-8z" fill="#6d6289"/><path d="M19 17h14L23 36h-4z" fill="#574d70"/><rect x="12" y="36" width="14" height="9" rx="2" fill="#4a4f55"/></svg><span>Dust collector<small>The duct starts here</small></span></div>`
+    + rows(run, 0);
+}
+function sheet(title, body) {
+  $('sheet').innerHTML = `<div class="dh"><h2 id="sheet-title">${esc(title)}</h2><button class="btn" data-a="close">Done</button></div>${body}`;
+  if (!$('sheet').open) $('sheet').showModal();
+}
+function detail(g) {
+  view = g.id;
+  const last = `<div class="row"><button class="btn" data-a="move">Move</button><button class="btn red" data-a="askdel">Delete</button></div>`;
+  if (g.k === 'split') return sheet(name(g), `<div class="box"><label for="sn">Name</label><input id="sn" data-f="split" value="${esc(g.n || '')}" placeholder="Back wall"></div>${last}`);
+  const tools = g.outs.map((o, i) => `<div class="box"><h3>${g.k === 'manifold' ? (i ? 'Right side' : 'Left side') : 'Tool'}</h3>
+    <label for="t${i}">Name</label><input id="t${i}" data-f="tool" data-i="${i}" value="${esc(o.n)}" placeholder="Bandsaw">
+    <label for="s${i}">How DustGate knows it's running</label><select id="s${i}" data-f="sense" data-i="${i}">${Object.entries(SENSE).map(([k, v]) => `<option value="${k}" ${k === o.s ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`).join('');
+  const boards = Object.entries(BOARDS).map(([k, b]) => {
+    const full = k !== g.board && used(k) >= b.max;
+    return `<option value="${k}" ${k === g.board ? 'selected' : ''} ${full ? 'disabled' : ''}>${b.n} (${full ? 'full' : `${used(k)} of ${b.max} used`})</option>`;
+  }).join('');
+  const wired = !g.board ? '<p style="margin:10px 0 0">It stays on the duct, and won\'t move until you pick a board.</p>'
+    : `<div class="line"><span>${g.servo ? 'Servo connected' : 'Which servo turns it?'}</span>${g.servo ? '' : '<button class="btn go" data-a="servo">Find its servo</button>'}</div>
+       <div class="line"><span>${g.set ? 'Positions set' : 'Positions not set'}</span><button class="btn" data-a="set" ${g.servo ? '' : 'disabled'}>${g.set ? 'Set again' : 'Set positions'}</button></div>`;
+  sheet(name(g), `${tools}<div class="box"><h3>${KIND[g.k]}</h3><label for="bd">Board</label><select id="bd" data-f="board"><option value="">Not wired yet</option>${boards}</select>${wired}</div>${last}`);
+}
+const act = {
+  open: (d) => detail(find(+d.id)),
+  close: () => $('sheet').close(),
+  jump: (d) => $('g' + d.id).scrollIntoView({ block: 'center' }),
+  undo: () => { run = JSON.parse(past.pop()); dirty = true; },
+  save: () => { dirty = false; },
+  add: (d) => {
+    const b = (k, t, s) => `<button class="pick" data-a="put" data-k="${k}" data-p="${d.p}" data-i="${d.i}"><b>${t}</b><small>${s}</small></button>`;
+    sheet('What goes here?', b('valve', 'One tool', 'On its own ball valve') + b('manifold', 'Two tools', 'Sharing a manifold') + b('split', 'A side run', 'A branch of duct with its own gates'));
+  },
+  put: (d) => {
+    keep();
+    const g = { id: next++, k: d.k, board: '', servo: false, set: false, run: [], outs: d.k === 'split' ? [] : d.k === 'manifold' ? [tool(''), tool('')] : [tool('')] };
+    (+d.p ? find(+d.p).run : run).splice(+d.i, 0, g);
+    detail(g);
+  },
+  servo: () => sheet(`Did the ${name(find(view))} gate just move?`, '<p>A servo on this board turned a little and back.</p><div class="row"><button class="btn" data-a="servo">No, try the next</button><button class="btn go" data-a="found">Yes, that\'s it</button></div>'),
+  found: () => { keep(); find(view).servo = true; detail(find(view)); },
+  set: () => sheet('Set positions', '<p>This opens the positions page you already have, where you turn the gate and capture each stop.</p><button class="btn go" data-a="setdone">Pretend I did that</button>'),
+  setdone: () => { keep(); find(view).set = true; detail(find(view)); },
+  move: () => { moving = view; $('sheet').close(); },
+  stopmove: () => { moving = 0; },
+  drop: (d) => {
+    keep();
+    const from = listOf(moving), at = from.findIndex((g) => g.id === moving), to = +d.p ? find(+d.p).run : run;
+    let i = +d.i;
+    if (from === to && i > at) i--;
+    to.splice(i, 0, from.splice(at, 1)[0]);
+    moving = 0;
+  },
+  askdel: () => {
+    const g = find(view), n = all(g.run).length;
+    sheet(`Delete ${name(g)}?`, `<p>${g.k === 'split' ? (n ? `The side run and everything on it go: ${esc(all(g.run).map(name).join(', '))}.` : 'The side run goes.') : `The ${KIND[g.k].toLowerCase()} and ${g.outs.length > 1 ? 'both tools' : 'its tool'} leave the layout.`} Undo brings them back.</p><div class="row"><button class="btn" data-a="open" data-id="${g.id}">Keep it</button><button class="btn red" data-a="del">Delete</button></div>`);
+  },
+  del: () => { keep(); const l = listOf(view); l.splice(l.findIndex((g) => g.id === view), 1); $('sheet').close(); },
+};
+document.addEventListener('click', (e) => {
+  if (e.target === $('sheet')) { $('sheet').close(); return; }
+  const b = e.target.closest('[data-a]');
+  if (!b || b.disabled) return;
+  const go = act[b.dataset.a];
+  go(b.dataset);
+  if (b.dataset.a !== 'jump') draw();
+});
+document.addEventListener('change', (e) => {
+  const f = e.target.dataset.f, g = find(view);
+  if (!f || !g) return;
+  keep();
+  const v = e.target.value.trim(), o = g.outs[+e.target.dataset.i];
+  if (f === 'split') g.n = v;
+  if (f === 'tool') o.n = v;
+  if (f === 'sense') o.s = v;
+  if (f === 'board') { g.board = v; g.set = false; g.servo = !!v && BOARDS[v].kind === 'pwm'; detail(g); }
+  if (f === 'tool' || f === 'split') $('sheet-title').textContent = name(g);
+  draw();
+});
+draw();
+}
+</script>
+</body>
+</html>
