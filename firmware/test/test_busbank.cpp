@@ -22,6 +22,8 @@ struct FakeBus : busbank::Port {
   std::map<int, int> atNumber;       // how many answer as each number
   std::vector<std::string> log;
   bool silent = false;
+  int  lost = 0;   // the next replies that go missing, whatever is asked
+  bool drop() { if (lost > 0) { lost--; return true; } return false; }
   int step = 200;
   Heard ping(uint8_t id) override {
     const int n = count(id);
@@ -29,7 +31,7 @@ struct FakeBus : busbank::Port {
   }
   int count(int id) { auto it = atNumber.find(id); return it == atNumber.end() ? (servos.count(id) ? 1 : 0) : it->second; }
   bool read(uint8_t id, busbank::Reading& r) override {
-    if (silent || !servos.count(id)) return false;
+    if (silent || drop() || !servos.count(id)) return false;
     FakeServo& s = servos[id];
     const int d = (int)s.goal - (int)s.pos;
     int stepTo = d > step ? step : d < -step ? -step : d;
@@ -42,8 +44,8 @@ struct FakeBus : busbank::Port {
     if (!servos.count(id)) return false;
     servos[id].goal = pos; log.push_back("move " + std::to_string(id) + " " + std::to_string(pos)); return true;
   }
-  bool torque(uint8_t id, bool on) override { if (!servos.count(id)) return false; servos[id].torque = on; return true; }
-  bool positionMode(uint8_t id) override { if (!servos.count(id)) return false; servos[id].positionMode = true; log.push_back("mode " + std::to_string(id)); return true; }
+  bool torque(uint8_t id, bool on) override { if (drop() || !servos.count(id)) return false; servos[id].torque = on; return true; }
+  bool positionMode(uint8_t id) override { if (drop() || !servos.count(id)) return false; servos[id].positionMode = true; log.push_back("mode " + std::to_string(id)); return true; }
   bool renumber(uint8_t from, uint8_t to) override {
     if (!servos.count(from)) return false;
     servos[to] = servos[from]; servos.erase(from); atNumber.erase(from); return true;
@@ -106,6 +108,24 @@ int main() {
     ok("so is one whose number does not change: a swap could not be noticed", !b.centre(4, counts, err) && err);
     err = nullptr;
     ok("so is one that is not there", !b.centre(9, counts, err) && err);
+  }
+
+  printf("BB1c a lost reply is asked for again\n");
+  {
+    FakeBus bus; bus.servos[4].pos = bus.servos[4].goal = 1003; busbank::Bank b(bus);
+    int counts = 0; const char* err = nullptr; uint32_t now = 1000;
+    bus.lost = 2;
+    ok("lining up on the first try survives two in a row", b.centre(4, counts, err) && !err);
+    b.want(4, 270, "__jog", "__jog"); bus.lost = 2;
+    ok("so does the first move", !runUntilEnd(b, now).err && bus.servos[4].pos == degToCounts(270));
+    topo::nodelink::BusServoReport r[topo::nodelink::kMaxBusServos];
+    bus.lost = 2;
+    ok("and the report still says it answers, counting both", b.report(r) == 1 && r[0].ok && r[0].missed == 4);
+    bus.silent = true;
+    b.report(r);
+    ok("one that is really gone still says so", !r[0].ok);
+    b.want(4, 180, "__jog", "__jog");
+    ok("and fails its move", runUntilEnd(b, now).err != nullptr);
   }
 
   printf("BB2 a move runs to arrival, in position mode, and keeps its peak\n");

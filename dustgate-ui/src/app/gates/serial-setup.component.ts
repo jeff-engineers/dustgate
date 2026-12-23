@@ -324,7 +324,8 @@ export class SerialSetupComponent implements OnInit {
    *  the servo really is as each move ends, so ask that before the page says Here. */
   private async arrived(to: number): Promise<void> {
     let at: BusServoState | undefined;
-    for (let i = 0; i < 8; i++) {
+    // A servo that missed one read stays "not answering" until the board's next report, 10 s on: wait for that one too.
+    for (let i = 0; i < (at && !at.ok ? 48 : 8); i++) {
       at = await this.reported();
       if (!at || (at.ok && typeof at.deg === 'number' && Math.abs(at.deg - to) <= ARRIVED_DEG)) return;
       await new Promise((ok) => setTimeout(ok, 250));
