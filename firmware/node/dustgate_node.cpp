@@ -233,12 +233,12 @@ struct NodeBusPort : busbank::Port {
     }
     bool setMiddle(uint8_t id) override {
         // 128 is a command, not a value that stays, so this is not writeEeprom8() (which reads it back). Proven with a power
-        // cut on the bench, 2026-12-23. BusBank::centre() judges by the position.
-        if (!b().eepromUnlocked(id, true)) return false;
+        // cut on the bench, 2026-12-23. BusBank::centre() judges by the position, so a lost reply here is not a failure.
+        if (!b().eepromUnlocked(id, true) && !b().eepromUnlocked(id, true)) return false;
         delay(5);
         const bool sent = b().write8(id, ST_REG_TORQUE_ENABLE, 128);
         delay(20);
-        b().eepromUnlocked(id, false);
+        if (!b().eepromUnlocked(id, false)) b().eepromUnlocked(id, false);
         return sent;
     }
     bool renumber(uint8_t from, uint8_t to) override {

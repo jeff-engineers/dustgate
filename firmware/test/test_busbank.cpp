@@ -16,7 +16,7 @@ static void ok(const char* name, bool cond, const std::string& detail = "") {
 }
 
 // A fake bus: each servo goes a fixed number of counts toward its goal per read, and reports a load while it moves.
-struct FakeServo { uint16_t pos = 2048, goal = 2048; int load = 0; bool torque = false; bool positionMode = false; bool jammedAt = false; uint16_t jam = 0; int correction = 0; bool forgets = false; bool numberStuck = false; };
+struct FakeServo { uint16_t pos = 2048, goal = 2048; int load = 0; bool torque = false; bool positionMode = false; bool jammedAt = false; uint16_t jam = 0; int correction = 0; bool forgets = false; bool numberStuck = false; bool lateReply = false; int deaf = 0; };
 struct FakeBus : busbank::Port {
   std::map<int, FakeServo> servos;   // by number; two at one number = garbled
   std::map<int, int> atNumber;       // how many answer as each number
@@ -56,9 +56,10 @@ struct FakeBus : busbank::Port {
     if (!servos.count(id)) return false;
     FakeServo& s = servos[id]; log.push_back(std::string("middle ") + std::to_string(id) + (s.torque ? " held" : " free"));
     if (s.forgets) return true;
+    if (s.deaf > 0) { s.deaf--; return false; }   // never heard it
     if (!s.numberStuck) s.correction += (int)s.pos - 2048;
     s.pos = 2048; if (!s.torque) s.goal = 2048;
-    return true;
+    return !s.lateReply;
   }
   void pause(uint32_t) override {}
 };
@@ -116,6 +117,10 @@ int main() {
     int counts = 0; const char* err = nullptr; uint32_t now = 1000;
     bus.lost = 2;
     ok("lining up on the first try survives two in a row", b.centre(4, counts, err) && !err);
+    bus.servos[4].pos = bus.servos[4].goal = 3000; bus.servos[4].lateReply = true;
+    ok("a servo that takes its middle but answers too late has still taken it", b.centre(4, counts, err) && bus.servos[4].pos == 2048);
+    bus.servos[4].lateReply = false; bus.servos[4].pos = bus.servos[4].goal = 3000; bus.servos[4].deaf = 2;
+    ok("one that did not hear it is told again", b.centre(4, counts, err) && bus.servos[4].pos == 2048);
     b.want(4, 270, "__jog", "__jog"); bus.lost = 2;
     ok("so does the first move", !runUntilEnd(b, now).err && bus.servos[4].pos == degToCounts(270));
     topo::nodelink::BusServoReport r[topo::nodelink::kMaxBusServos];

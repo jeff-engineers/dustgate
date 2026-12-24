@@ -193,10 +193,16 @@ public:
         if ((!k || !k->modeSet) && !again([&] { return _p.positionMode(id); })) { err = kGone; return false; }
         if (k) k->modeSet = true;
         if (!again([&] { return _p.read(id, was); }) || !again([&] { return _p.correction(id, before); }) || !again([&] { return _p.torque(id, false); })) { err = kGone; return false; }
-        _p.pause(50);
-        if (!_p.setMiddle(id)) { err = kGone; return false; }
-        _p.pause(50);
-        if (!again([&] { return _p.read(id, now); }) || !again([&] { return _p.correction(id, counts); })) { err = kGone; return false; }
+        // Judged by where the servo then says it stands, never by the reply to the order itself: saving it can take a servo
+        // longer than the board waits for a reply, so the first try on two gates said "not answering" (the shop's log,
+        // 2026-12-23). Sending it again is safe: the servo is let go and has not turned.
+        for (int i = 0; i < kAsks; i++) {
+            _p.pause(50);
+            _p.setMiddle(id);
+            _p.pause(50);
+            if (!again([&] { return _p.read(id, now); }) || !again([&] { return _p.correction(id, counts); })) { err = kGone; return false; }
+            if (countsApart(now.pos, kMiddle) <= kArriveCounts) break;
+        }
         // Read back, both ways: it says it is in the middle, and the number the layout will hold changed with it. If that
         // number stood still, a later swap could not be noticed.
         if (countsApart(now.pos, kMiddle) > kArriveCounts) { err = kKept; return false; }
@@ -239,7 +245,7 @@ private:
         for (size_t i = 0; i < _n; i++) if (_queue[i].id == id) { for (size_t j = i + 1; j < _n; j++) _queue[j - 1] = _queue[j]; _n--; break; }
     }
     /** Ask up to three times: one lost reply on a long cable is not a servo that stopped answering. Only for orders that
-     *  mean the same thing said twice (a read, torque, an absolute position), never for setMiddle or renumber. */
+     *  mean the same thing said twice (a read, torque, an absolute position), never for renumber. */
     template <class F> bool again(F ask, Known* k = nullptr) {
         for (int i = 0; i < kAsks; i++) {
             if (i) _p.pause(10);
