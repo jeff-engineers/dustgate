@@ -282,7 +282,7 @@ export class DemoApiService extends ApiService {
   }
   private servoAngles = new Map<string, number>();
 
-  /** The demo's bus boards have no servos to move; every order succeeds, and `find` finds one, so Add a servo can be walked. */
+  /** The demo's bus boards have no servos to move; every order succeeds, and one new servo answers, so Add a servo can be walked. */
   override async jogBus(controllerId: string, bus: number, angle: number): Promise<unknown> {
     this.servoAngles.set(`${controllerId}:bus${bus}`, angle);
     return { ok: true };
@@ -290,7 +290,8 @@ export class DemoApiService extends ApiService {
   override async servoOp(_controllerId: string, op: ServoOp): Promise<ServoReply> {
     await this.delay(400);
     if (op === 'find') return { ok: true, found: 'one' };
-    if (op === 'scan') return { ok: true, ids: [] };
+    if (op === 'centre') return { ok: true, centre: 0 };
+    if (op === 'scan') return { ok: true, ids: [1] };
     return { ok: true };
   }
 

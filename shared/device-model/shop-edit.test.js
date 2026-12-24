@@ -77,6 +77,17 @@ valid('the fixture', shop());
   check("a number another gate holds is refused, saying whose", /already turns g2/.test(refused), refused);
 }
 
+{ // a servo taken from another gate
+  const d = shop();
+  const g = (id) => d.systems[0].elements.find((e) => e.id === id);
+  Object.assign(g('g2').servo, { bus: 3, referenceAngle: 20, centre: 5 });
+  E.takeServo(d, 'g3', 3);
+  valid('take the servo from g2 for g3', d);
+  check('...g3 has it, with no positions until it is lined up', g('g3').servo.bus === 3 && g('g3').servo.referenceAngle === undefined);
+  check('...g2 has no servo, and nothing left from it', ['bus', 'referenceAngle', 'centre'].every((k) => g('g2').servo[k] === undefined));
+  eq('...both stay where they are on the chain', d.controllers[2].chains, [['g2', 'g3']]);
+}
+
 { // an edited copy of a gate goes back into the layout itself
   const d = shop();
   const copy = JSON.parse(JSON.stringify(d.systems[0].elements.find((e) => e.id === 'g1')));

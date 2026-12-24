@@ -48,32 +48,11 @@ import { PageHeaderComponent } from '../page-header.component';
   template: `
     <app-page-header [title]="name"><span class="where">{{ dev && bus !== undefined ? 'servo #' + bus + ' · ' : '' }}{{ boardName }}</span></app-page-header>
 
-    <!-- A GATE WITH NO SERVO (2026-11-24). Its servo may already be on the board, answering but tied to no gate — a gate
-         re-drawn or a layout restored loses the number the servo still holds. Find its servo turns each such servo a
-         little, one at a time, and the person says which one moved this gate. Add a new servo is for one out of the box. -->
+    <!-- A GATE WITH NO SERVO: Add a servo finds it, new or not (looseServos). -->
     <div class="card" *ngIf="bus === undefined && sel">
-      <ng-container *ngIf="finding === null">
-        <div class="line">No servo yet.</div>
-        <div class="sub" *ngIf="untied.length === 1">This board has a servo not tied to any gate. If it turns this gate,
-          <b>Find its servo</b> shows you.</div>
-        <div class="sub" *ngIf="untied.length > 1">This board has {{ untied.length }} servos not tied to any gate. If one of them
-          turns this gate, <b>Find its servo</b> shows you each in turn.</div>
-        <div class="sub" *ngIf="!untied.length">Plug its servo into this board's chain. A servo already set up shows up here to
-          find; a new one out of the box is added with <b>Add a new servo</b>.</div>
-        <div class="btns">
-          <button class="btn" type="button" *ngIf="untied.length" (click)="findItsServo()" [disabled]="busy">Find its servo</button>
-          <button class="btn" type="button" (click)="replace()" [disabled]="busy">Add a new servo</button>
-        </div>
-      </ng-container>
-      <ng-container *ngIf="finding !== null">
-        <div class="line">Did the {{ name }} just move?</div>
-        <div class="sub">A servo on this board turned a little and back.</div>
-        <div class="btns">
-          <button class="btn" type="button" (click)="itMoved()" [disabled]="busy">Yes, that's its servo</button>
-          <button class="btn" type="button" (click)="notThisOne()" [disabled]="busy">No{{ findQueue.length ? ', try the next' : '' }}</button>
-          <button class="btn" type="button" (click)="showAgain()" [disabled]="busy">Show me again</button>
-        </div>
-      </ng-container>
+      <div class="line">No servo yet.</div>
+      <div class="sub">Plug its servo into this board's chain, then find it. It can be new or one you've used before.</div>
+      <div class="btns"><button class="btn" type="button" (click)="replace()" [disabled]="busy">Find its servo</button></div>
       <div class="msg" *ngIf="msg">{{ msg }}</div>
       <div class="err" *ngIf="error">{{ error }}</div>
     </div>
@@ -162,13 +141,8 @@ export class ServoPageComponent implements OnInit, OnDestroy {
   busy = false;
   msg = '';
   error = '';
-  /** Servo numbers answering on this board that no gate in the shop holds. */
-  untied: number[] = [];
   /** Gates on this board with no servo number. */
   servoless: ConfigurableSelector[] = [];
-  /** Find its servo: the servo being shown now, and the ones still to show. */
-  finding: number | null = null;
-  findQueue: number[] = [];
   private topo: Topology | null = null;
   private poll: ReturnType<typeof setInterval> | null = null;
   private devSub: Subscription | null = null;
@@ -204,9 +178,6 @@ export class ServoPageComponent implements OnInit, OnDestroy {
     const n = nodes.find((x) => x.id === this.board);
     this.boardName = n?.name || this.board;
     this.state = this.bus !== undefined ? n?.bus?.find((b) => b.id === this.bus) : undefined;
-    const held = new Set<number>();
-    for (const s of this.topo ? configurableSelectorsOf(this.topo) : []) { const b = busNumberOf(s); if (b !== undefined) held.add(b); }
-    this.untied = (n?.bus ?? []).filter((b) => b.ok && !held.has(b.id)).map((b) => b.id);
     this.servoless = this.topo ? selectorsOnController(this.topo, this.board).filter((s) => busNumberOf(s) === undefined) : [];
     this.history = this.state?.history ?? [];
     this.usual = usualLoad(this.history);
@@ -274,7 +245,7 @@ export class ServoPageComponent implements OnInit, OnDestroy {
         this.topo = doc;
       }
       this.bus = undefined;
-      return 'It is a new servo again (number 1). Add it for a gate to use it.';
+      return 'It is free again. Add it for a gate to use it.';
     });
   }
   hasPositions(): boolean {
@@ -282,41 +253,6 @@ export class ServoPageComponent implements OnInit, OnDestroy {
     return !!sv && typeof sv.referenceAngle === 'number';
   }
 
-  // ── Find its servo: show each untied servo in turn until the person says which one turned this gate ──
-  findItsServo(): Promise<void> {
-    this.findQueue = [...this.untied];
-    return this.showNext();
-  }
-  private showNext(): Promise<void> {
-    const n = this.findQueue.shift();
-    if (n === undefined) {
-      this.finding = null;
-      this.msg = '';
-      this.error = `None of this board's untied servos turned the ${this.name}. Check its cable is plugged into the board's chain, or add it as a new servo.`;
-      return Promise.resolve();
-    }
-    this.finding = n;
-    return this.wiggle(n);
-  }
-  showAgain(): Promise<void> { return this.finding === null ? Promise.resolve() : this.wiggle(this.finding); }
-  notThisOne(): Promise<void> { return this.showNext(); }
-  private wiggle(n: number): Promise<void> {
-    return this.act('find its servo', async () => {
-      const r = await this.api.servoOp(this.board, 'wiggle', { bus: n });
-      if (!r.ok) throw new Error(r.err || 'That servo did not move.');
-    });
-  }
-  itMoved(): Promise<void> {
-    const n = this.finding; const sel = this.sel;
-    if (n === null || !sel) return Promise.resolve();
-    return this.act('tie its servo', async () => {
-      await this.tie(sel.id, n);
-      this.finding = null; this.findQueue = [];
-      this.resolveGate();
-      await this.refresh();
-      return this.hasPositions() ? `Tied. The ${this.name} is ready to run.` : `Tied. Now set its positions.`;
-    });
-  }
   /** From an untied servo's page: it turns this gate. */
   tieTo(g: ConfigurableSelector): Promise<void> {
     const n = this.bus;

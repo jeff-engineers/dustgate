@@ -43,6 +43,10 @@ public:
     /** Position mode, limits a whole turn, through the servo's EEPROM lock. A servo carries its mode across power cycles
      *  and boards, so a servo once a slider's (stepping mode) would otherwise spin when sent an angle. */
     virtual bool positionMode(uint8_t id) = 0;
+    /** The correction the servo keeps for its own middle, in counts, signed. */
+    virtual bool correction(uint8_t id, int& counts) = 0;
+    /** Make where the servo stands its middle (kMiddle), saved in it. Torque must be off. */
+    virtual bool setMiddle(uint8_t id) = 0;
     /** Give the servo answering as `from` the number `to`, saved in it. */
     virtual bool renumber(uint8_t from, uint8_t to) = 0;
     /** Wait, keeping the board alive (the watchdog). Only the rare SERVO ops wait; a move never does. */
@@ -54,6 +58,8 @@ public:
 // speed, 13% uncoupled at 300); a compromise, not measured as the best one.
 static const uint16_t kMoveSpeed     = 600;
 static const int      kArriveCounts  = 30;     // within this of the goal is there (~2.6°); the bench lands within 4
+static const uint16_t kMiddle        = 2048;
+static const int      kAsks          = 3;   // tries before a servo counts as not answering   // the middle of the turn: where centre() leaves the servo reading
 static const uint32_t kPollMs        = 20;     // how often a moving servo is read
 static const uint32_t kSlackMs       = 3000;   // added to the time the move should take before it is called stopped short
 static const uint32_t kSilentMs      = 1000;   // a moving servo that has not answered for this long is not answering
@@ -94,12 +100,13 @@ public:
 
     /** Queue a move. A second move for the same servo replaces the first (the latest is the one that matters); false
      *  when the board already knows kMaxBusServos other servos. */
-    bool want(uint8_t id, int deg, const char* sel, const char* state) {
+    /** `centre`: the middle the servo must still have, or nullptr to move it unchecked (setting it up). */
+    bool want(uint8_t id, int deg, const char* sel, const char* state, const int* centre = nullptr) {
         Known* k = know(id);
         if (!k) return false;
-        for (size_t i = 0; i < _n; i++) if (_queue[i].id == id) { fill(_queue[i], id, deg, sel, state); return true; }
+        for (size_t i = 0; i < _n; i++) if (_queue[i].id == id) { fill(_queue[i], id, deg, sel, state, centre); return true; }
         if (_n >= (size_t)kMaxBusServos) return false;
-        fill(_queue[_n++], id, deg, sel, state);
+        fill(_queue[_n++], id, deg, sel, state, centre);
         return true;
     }
     /** A servo the board should report on though no move has named it yet (its failsafe close names it). */
@@ -138,8 +145,11 @@ public:
         for (size_t i = 0; i < _nk; i++) {
             Known& k = _known[i];
             if (!(_moving && _cur.id == k.id)) {
-                Reading r; k.reads++;
-                if (_p.read(k.id, r)) { k.last = r; k.lastOk = true; } else { k.missed++; k.lastOk = false; }
+                Reading r;
+                // The app shows this until the next report, 10 s on, so one lost reply must not read as a dead servo.
+                const bool ok = again([&] { return _p.read(k.id, r); }, &k);
+                if (ok) k.last = r;
+                k.lastOk = ok;
             }
             BusServoReport& o = out[i];
             o = BusServoReport();
@@ -172,6 +182,34 @@ public:
     }
     bool wiggle(uint8_t id) { return wiggleRaw(id); }
     bool torque(uint8_t id, bool on) { return _p.torque(id, on); }
+    /** centre: where the servo stands becomes the middle of its turn, which puts the end it cannot cross on the far side.
+     *  It does not move: torque goes off first (a held servo would swing to its old goal, which is somewhere else once the
+     *  middle moves), and the goal is put where it stands before it holds again. `counts` is the correction it now keeps. */
+    bool centre(uint8_t id, int& counts, const char*& err) {
+        static const char* const kGone = "that servo is not answering - check its cable and the board's 12 V supply";
+        static const char* const kKept = "the servo did not keep its new middle - try again, and if it says this twice, try another servo";
+        Reading was, now; int before = 0;
+        Known* k = find(id);
+        if ((!k || !k->modeSet) && !again([&] { return _p.positionMode(id); })) { err = kGone; return false; }
+        if (k) k->modeSet = true;
+        if (!again([&] { return _p.read(id, was); }) || !again([&] { return _p.correction(id, before); }) || !again([&] { return _p.torque(id, false); })) { err = kGone; return false; }
+        // Judged by where the servo then says it stands, never by the reply to the order itself: saving it can take a servo
+        // longer than the board waits for a reply, so the first try on two gates said "not answering" (the shop's log,
+        // 2026-12-23). Sending it again is safe: the servo is let go and has not turned.
+        for (int i = 0; i < kAsks; i++) {
+            _p.pause(50);
+            _p.setMiddle(id);
+            _p.pause(50);
+            if (!again([&] { return _p.read(id, now); }) || !again([&] { return _p.correction(id, counts); })) { err = kGone; return false; }
+            if (countsApart(now.pos, kMiddle) <= kArriveCounts) break;
+        }
+        // Read back, both ways: it says it is in the middle, and the number the layout will hold changed with it. If that
+        // number stood still, a later swap could not be noticed.
+        if (countsApart(now.pos, kMiddle) > kArriveCounts) { err = kKept; return false; }
+        if (countsApart(was.pos, kMiddle) > kArriveCounts && counts == before) { err = kKept; return false; }
+        if (!again([&] { return _p.moveTo(id, now.pos, kMoveSpeed); }) || !again([&] { return _p.torque(id, true); })) { err = kGone; return false; }
+        return true;
+    }
     /** reset: back to "not yet assigned", and forgotten here. */
     bool reset(uint8_t id) {
         if (!_p.renumber(id, topo::nodelink::kBusIdUnassigned)) return false;
@@ -187,11 +225,12 @@ public:
     }
 
 private:
-    struct Move { uint8_t id = 0; uint16_t goal = 0; char sel[48] = {0}; char state[32] = {0}; };
+    struct Move { uint8_t id = 0; uint16_t goal = 0; bool check = false; int centre = 0; char sel[48] = {0}; char state[32] = {0}; };
     struct Known { uint8_t id = 0; bool modeSet = false; int peak = 0; uint32_t reads = 0, missed = 0, moves = 0; Reading last; bool lastOk = false; };
 
     static void copy(char* d, const char* s, size_t n) { size_t i = 0; for (; s && s[i] && i + 1 < n; i++) d[i] = s[i]; d[i] = 0; }
-    static void fill(Move& m, uint8_t id, int deg, const char* sel, const char* state) {
+    static void fill(Move& m, uint8_t id, int deg, const char* sel, const char* state, const int* centre) {
+        m.check = centre != nullptr; m.centre = centre ? *centre : 0;
         m.id = id; m.goal = degToCounts(deg); copy(m.sel, sel, sizeof(m.sel)); copy(m.state, state, sizeof(m.state));
     }
     Known* find(uint8_t id) { for (size_t i = 0; i < _nk; i++) if (_known[i].id == id) return &_known[i]; return nullptr; }
@@ -205,16 +244,34 @@ private:
         for (size_t i = 0; i < _nk; i++) if (_known[i].id == id) { _known[i] = _known[--_nk]; break; }
         for (size_t i = 0; i < _n; i++) if (_queue[i].id == id) { for (size_t j = i + 1; j < _n; j++) _queue[j - 1] = _queue[j]; _n--; break; }
     }
+    /** Ask up to three times: one lost reply on a long cable is not a servo that stopped answering. Only for orders that
+     *  mean the same thing said twice (a read, torque, an absolute position), never for renumber. */
+    template <class F> bool again(F ask, Known* k = nullptr) {
+        for (int i = 0; i < kAsks; i++) {
+            if (i) _p.pause(10);
+            if (k) k->reads++;
+            if (ask()) return true;
+            if (k) k->missed++;
+        }
+        return false;
+    }
     void start(uint32_t now, Ended& out) {
         _cur = _queue[0];
         for (size_t j = 1; j < _n; j++) _queue[j - 1] = _queue[j];
         _n--;
         Known* k = find(_cur.id);
         Reading r;
-        const bool heard = _p.read(_cur.id, r);
-        k->reads++; if (!heard) k->missed++;
-        if (!heard || (!k->modeSet && !_p.positionMode(_cur.id)) || !_p.torque(_cur.id, true) ||
-            !_p.moveTo(_cur.id, _cur.goal, kMoveSpeed)) {
+        const bool heard = again([&] { return _p.read(_cur.id, r); }, k);
+        // Angles are measured from the servo's own middle. One that has another middle (a different servo, one reset, or one
+        // lined up again and not saved) would go somewhere else entirely, so it is not moved.
+        int has = 0;
+        if (heard && _cur.check && again([&] { return _p.correction(_cur.id, has); }) && has != _cur.centre) {
+            _moving = true;
+            finish(out, "its servo was changed or turned since it was set up - line its pointer up again on the Gates page");
+            return;
+        }
+        if (!heard || (!k->modeSet && !again([&] { return _p.positionMode(_cur.id); })) ||
+            !again([&] { return _p.torque(_cur.id, true); }) || !again([&] { return _p.moveTo(_cur.id, _cur.goal, kMoveSpeed); })) {
             _moving = true;   // so finish() reports it as this move's end
             finish(out, "the valve's servo is not answering - check its cable and the board's 12 V supply");
             return;

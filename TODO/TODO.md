@@ -148,12 +148,14 @@ What the mockup asks for, beyond the board:
 - **Load always in view:** each servo's last-move peak against its learned usual, and a 20-move history. **Logged,
   not raised, for now (jeff, 2026-11-01):** every move's peak load goes to the brain log; a "working harder than usual"
   warning waits until real shop numbers pick the threshold.
-- **Servo numbers hidden, tied to a gate (jeff, 2026-11-01):** "Add a servo" picks the gate first, then finds the one
-  factory-fresh servo and gives it the next free number in the shop; "Replace this servo" does the same for a gate
-  that already has one. Numbers only in developer mode.
-  **Numbers are shop-wide and 1 means "not yet assigned" (jeff, 2026-11-01):** the brain hands out 2–253, once each,
-  tied to the gate in the layout, so a servo moved between boards is recognised rather than clashing; one with a number
-  the layout does not know is offered a reset to 1.
+- **Servo numbers hidden, tied to a gate (jeff, 2026-11-01; D-90, 2026-12-23):** "Add a servo" picks the gate, then shows
+  every servo no gate is using. Numbers only in developer mode. They are shop-wide, and 1 means "not yet assigned": the
+  brain's app hands out 2-253, once each, so a servo moved between boards is recognised rather than clashing.
+- **A servo works from whichever board it is plugged into (jeff, 2026-12-23: "ideally").** Wanted, not built. The numbers are
+  already shop-wide; what ties a gate to a board is its `controllerId`. Smallest useful step: when a gate's servo answers on
+  another board, the app offers "Move it to this board" in one tap. All the way: boards look for servos on their own and
+  report every one that answers (today only those they have moved or been told about), the brain drives a gate through
+  the board its servo answers on, and each board's fail-closed list follows. Decide what two boards answering one number means.
 - **Developer mode** (a shop setting saved on the brain, jeff 2026-11-01): numbers, raw readings, relax/set-centre/registers, the PWM pulse-range
   override (moved out of everyday settings), and **communication losses** for every board — brain link drops and their
   length, messages lost, WiFi signal, and per-servo missed reads on a bus board.
@@ -226,9 +228,9 @@ node — its servos share one brick, and the wire-length limit assumes only the 
      baud. Then the same total as **two branches** off one board (a Y-splitter; jeff, 2026-11-01: the bus is
      parallel, so a board can chain both ways): each moving servo is then nearer the board, but the data wire is as long. Then the same with 12 V and ground on separate 18 AWG.
   3. **Numbering** (what the wizard will do): `scan`, `setid 2`, plug in the next factory-fresh servo, `setid 3`.
-  4. **Home** (a valve's encoder is absolute within a turn; no sweep): turn the valve by hand to closed with `torque off`,
-     `sethome`, power-cycle the servo, `read` — it should say 2048. `sethome` is Feetech's documented "write 128 to the
-     torque register", not yet confirmed on our ST3215; the command reads back and says whether it took.
+  4. **Home** — done on the bench and on the table saw gate (README, D-89). Still to see on the shop: a tool opening a gate
+     set up this way, a manifold, and "line its pointer up again" after a servo is swapped. That last one relies on the
+     servo's correction (register 31): the board accepted it on the table saw's servo, but a swap has not been tried.
   5. **Can a hard stop replace the slider's endstops?** (2026-11-17, compiled only.) A rigid block at each rail end,
      `stepmode on` + power-cycle + `torque on`, then `stallhome -1` (and `+1` for the far end): seats against the stop at
      25 % torque, backs off 20 mm and drives in again 10 times, and prints the spread. Note: the spread (under ~0.5 mm =

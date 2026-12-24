@@ -75,21 +75,36 @@
           padding: 16px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
   .gate svg { width: 270px; max-width: 100%; height: auto; display: block; }
   .gate .note { text-align: center; }
-  .phone .sub { min-height: 4.5em; }
+  .phone .sub { min-height: 3em; }
   .phone .dial svg { width: 341px; }
   .gate svg { width: 306px; }
-  .shell path { fill: #1a1a1a; stroke: var(--line); stroke-width: 0.9; }
-  .bracket { fill: none; stroke: var(--line); stroke-width: 0.9; }
-  .servo { fill: var(--raised); fill-opacity: 0.72; stroke: var(--muted); stroke-width: 0.9; }
-  .lab { paint-order: stroke; stroke: #1a1a1a; stroke-width: 4; stroke-linejoin: round; fill: #a9a9a4; font-size: 9px; text-anchor: middle; }
-  .sign rect { fill: #1a1a1a; stroke: var(--muted); stroke-width: 0.8; }
-  .sign text { fill: var(--text); font-size: 9px; text-anchor: middle; }
+  .shell path { fill: #242424; stroke: var(--line); stroke-width: 0.9; }
+  .far path { fill: #191919; }
+  .bracket { fill: none; stroke: #5c5c57; stroke-width: 0.9; }
+  .bracket.solid { fill: #2b2b2a; stroke: #6d6d68; }
+  .servo { fill: #0e0e0e; fill-opacity: 0.6; stroke: #8f8f8a; stroke-width: 0.9; }
+  .pointer { fill: var(--accent); }
+  .ghost { fill: var(--accent); fill-opacity: 0.18; stroke: var(--accent); stroke-width: 1.4; stroke-dasharray: 4 2.6; }
+  .compass path { fill: none; stroke: #6fb3d9; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .compass text { fill: #a9a9a4; font-size: 5.4px; }
+  .lab { fill: #d2d2cd; font-size: 9px; text-anchor: middle; }
+  .sign rect { fill: #111; stroke: #6d6d68; stroke-width: 0.8; }
+  .sign text { fill: var(--text); font-size: 8.6px; text-anchor: middle; }
   .sign.here rect { fill: var(--success); stroke: var(--success); }
   .sign.here text { fill: #06210f; font-weight: 600; }
-  .air { fill: none; stroke: #6fb3d9; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 7 9; animation: air 0.8s linear infinite; }
-  .airtip { fill: none; stroke: #6fb3d9; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-  @keyframes air { to { stroke-dashoffset: -16; } }
-  @media (prefers-reduced-motion: reduce) { .air { animation: none; } }
+  .air { fill: none; stroke: #2f6f96; stroke-width: 72; stroke-linejoin: round; }
+  .airtip { fill: none; stroke: #cfe8f6; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+  .stepno { font-size: 12.5px; color: var(--accent); font-weight: 600; }
+  .tag { font-size: 11px; font-weight: 500; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; margin-left: 4px; }
+  .turns { align-self: stretch; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .turns .btn { height: 64px; padding: 0; display: grid; place-items: center; }
+  .turns path { fill: none; stroke: var(--text); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  /* On a phone the pretend gate sits above and stays in sight, so you can watch it while tapping. */
+  @media (max-width: 760px) {
+    .gate { order: -1; position: sticky; top: 0; z-index: 2; padding: 8px 12px; gap: 4px; width: 100%; }
+    .gate svg { width: 170px; }
+    .gate .note { display: none; }
+  }
   .link { background: none; border: 0; color: var(--muted); font: inherit; font-size: 13.5px; text-decoration: underline;
           text-underline-offset: 3px; padding: 10px; min-height: 44px; cursor: pointer; }
   .link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
@@ -99,11 +114,12 @@
   .pos .btn .st { color: var(--muted); font-size: 12.5px; }
   .pos .btn.at .st { color: var(--success); }
 </style>
-<!-- Status: MOCKUP, not built. 2026-12-23; replaces the 2026-11-15 "set home" version (which fitted the flag after
+<!-- Status: BUILT 2026-12-23 (gates/serial-setup.component.ts); replaces the 2026-11-15 "set home" version (which fitted the flag after
      centring the servo; this one never asks you to take it off). Serial servos only. -->
+<div style="max-width:1080px;margin:0 auto 18px;padding:10px 14px;border-radius:10px;background:#3a2f12;color:#f3d58a;font:14px/1.5 system-ui,sans-serif;border:1px solid #6b5420"><b>ARCHIVED 2026-12-23 — built.</b> This was the design for setting up a gate on a serial servo (D-89). The app is the record of what shipped, and <a style="color:#f0a500" href="../decisions.html">decisions.html</a> holds the decisions. Kept as history.</div>
 <div class="wrap">
   <header>
-    <div class="eyebrow">Mockup · not built · 2026-12-23</div>
+    <div class="eyebrow">Mockup · built 2026-12-23</div>
     <h1>Setting up a serial servo's gate</h1>
     <p class="lede">You line the pointer up once. After that the picture moves with the gate, because the app knows where
       the pointer is. The other positions come from the gate's shape. No degrees and no pulse widths.</p>
@@ -115,16 +131,15 @@
     </div>
     <div class="row">
       <div class="phone" id="phone"></div>
-      <div class="gate"><h2>The real gate</h2><div id="real"></div>
-        <p class="note">Stands in for the gate in your shop. It starts wherever the servo happened to be.</p></div>
+      <div class="gate"><h2>Pretend gate <span class="tag">mockup only</span></h2><div id="real"></div>
+        <p class="note">Stands in for the gate in front of you. It starts wherever the servo happened to be.</p></div>
       <div class="qs">
         <h2>What is drawn</h2>
         <ul class="note" style="margin:0; padding-left:18px; display:flex; flex-direction:column; gap:8px">
-          <li>The outlines come from your two Fusion models, seen from behind the servo.</li>
-          <li>The single duct at the top goes to the collector. Tools are below it, by name.</li>
-          <li>Open and Closed sit where the pointer lands, and turn green when it is there.</li>
-          <li>Blue shows air moving from the tool to the collector. It appears only when the gate is open.</li>
-          <li>On both gates the pointer starts straight up: open on the valve, closed on the manifold.</li>
+          <li>Step 1 is close up: the servo, its bracket and the pointer. It works with just those on the bench.</li>
+          <li>Step 2 is the whole gate. The path that is open fills in blue, from the tool to the collector.</li>
+          <li>The labels sit where the pointer lands and say what that does. The one it is on turns green.</li>
+          <li>Shapes are traced from your two Fusion models, seen from behind the servo.</li>
         </ul>
       </div>
     </div>
@@ -141,69 +156,75 @@
   // `at` is measured from the pointer straight up, clockwise. `air` runs from the tool's duct to the collector's.
   const KINDS = {
     valve: { name: 'Drum Sander valve', start: 118, tools: [['Drum Sander', 0, 101]],
-      positions: [{ label: 'Open to Drum Sander', at: 0, tool: 'Drum Sander', air: 'M0,90 V-90' }, { label: 'Closed', at: 90 }] },
+      positions: [{ label: 'Open to Drum Sander', at: 0, tool: 'Drum Sander', air: 'M0,125 V-125' }, { label: 'Closed', at: 90 }] },
     // The ball's openings sit 72 degrees either side of the pointer, so clockwise opens the right-hand duct.
     manifold: { name: 'Router Table & Jointer', start: -128, tools: [['Router Table', -66, 90], ['Jointer', 66, 90]],
-      positions: [{ label: 'Open to Router Table', at: -71.7, tool: 'Router Table', air: 'M-56,76 L-22,30 Q0,0 0,-34 V-90' },
-        { label: 'Closed', at: 0 }, { label: 'Open to Jointer', at: 71.7, tool: 'Jointer', air: 'M56,76 L22,30 Q0,0 0,-34 V-90' }] },
+      positions: [{ label: 'Open to Router Table', at: -71.7, tool: 'Router Table', air: 'M-92,125 L-30,41 Q0,0 0,-50 V-125' },
+        { label: 'Closed', at: 0 }, { label: 'Open to Jointer', at: 71.7, tool: 'Jointer', air: 'M92,125 L30,41 Q0,0 0,-50 V-125' }] },
   };
   let kind = 'valve', step = 0, real = KINDS.valve.start, goal = real, turned = 0, adjust = {}, chosen = null, timer = null;
 
-  const pointer = (a, ghost) => `<g transform="rotate(${a})"><path d="${POINTER}" ${ghost ? 'fill="none" stroke="var(--text)" stroke-width="1.2" stroke-dasharray="3.5 2.5"' : 'fill="var(--accent)"'}/></g>`;
-  // Which position the gate is really in, if any: air is drawn only once it has got there.
-  const openAt = () => KINDS[kind].positions.find((p, i) => p.air && Math.abs(real - p.at - (adjust[i] || 0)) < 4);
-  function shell() {
-    const S = SHAPES[kind];
-    return `<g class="shell">${S.ports.map((d) => `<path d="${d}"/>`).join('')}<path d="${S.case}"/></g>`;
-  }
-  // Names stay level and inside the picture however it is turned.
-  function names(turn) {
-    const c = Math.round(Math.cos(turn * Math.PI / 180)), n = Math.round(Math.sin(turn * Math.PI / 180));
-    return [['To collector', 0, -101], ...KINDS[kind].tools].map(([t, x, y]) => {
-      const room = 110 - t.length * 2.5, sx = Math.max(-room, Math.min(room, x * c - y * n)), sy = x * n + y * c - (n && x === 0 ? 14 : 0);   // sideways, sit above the air rather than on it
-      return `<text class="lab" x="${sx}" y="${sy + 3}">${t}</text>`;
-    }).join('');
-  }
-  function air() {
-    const o = openAt(); if (!o) return '';
-    return `<path class="air" d="${o.air}"/><path class="airtip" d="M-6,-83 L0,-91 L6,-83"/>`;
-  }
-  // What the pointer points at. A label sits just past its tip at each position, stays level when the picture is turned,
-  // and fills green once the gate is there. Before the pointer is lined up nothing is known, so none is lit.
-  function signs(turn, lit) {
-    return KINDS[kind].positions.map((p, i) => {
-      const to = p.at + (adjust[i] || 0), a = (to + turn) * Math.PI / 180, r = 42 + 11 * Math.abs(Math.sin(a));
-      const word = p.tool ? 'Open' : 'Closed', w = word.length * 5 + 8;
-      const here = lit && Math.abs(real - to) < 4;
-      return `<g class="sign${here ? ' here' : ''}" transform="translate(${r * Math.sin(a)} ${-r * Math.cos(a)})"><rect x="${-w / 2}" y="-6.5" width="${w}" height="13" rx="6.5"/><text dy="3">${word}</text></g>`;
-    }).join('');
-  }
-  const svg = (o) => { const S = SHAPES[kind], t = o.turn || 0;
-    return `<svg viewBox="-112 -112 224 224" role="img" aria-label="${o.label}"><g transform="rotate(${t})">${shell()}${o.air ? air() : ''}
-      <path class="bracket" d="${S.bracket}"/>${o.solid ? pointer(real) : ''}<path class="servo" d="${S.servo}"/>${o.ghost ? pointer(0, true) : ''}</g>${names(t)}${o.signs ? signs(t, o.solid) : ''}</svg>`; };
-  const realGate = () => svg({ solid: true, air: true, label: 'The real gate' });
-  const checkDial = () => svg({ solid: true, signs: true, air: true, turn: turned, label: 'The gate, with its pointer where it is now' });
-  const airLine = () => { const o = openAt(); return o ? `Air flows from the ${o.tool} to the collector` : timer ? 'Turning' : 'No airflow'; };
+  // TWO VIEWS, ONE QUESTION EACH. `near` asks "does the pointer match?": the servo, its bracket and the pointer fill the
+  // picture, so it works with just those on the bench. `whole` asks "did it go to the right place?": the whole gate, with
+  // the open path filled in from the tool to the collector.
+  const pointer = (a, ghost) => `<path class="${ghost ? 'ghost' : 'pointer'}" transform="rotate(${a})" d="${POINTER}"/>`;
+  const shape = () => [...SHAPES[kind].ports, SHAPES[kind].case].map((d) => `<path d="${d}"/>`).join('');
+  // Which position the gate is really in, if any: the path is filled only once it has got there.
+  const at = (i) => Math.abs(real - KINDS[kind].positions[i].at - (adjust[i] || 0)) < 4;
+  const now = () => KINDS[kind].positions.findIndex((p, i) => at(i));
 
-  const arrows = `<div class="jog">
-      <button class="btn" data-j="-15" aria-label="Turn left a lot">⟲⟲</button><button class="btn" data-j="-2" aria-label="Turn left a little">⟲</button>
-      <button class="btn" data-j="2" aria-label="Turn right a little">⟳</button><button class="btn" data-j="15" aria-label="Turn right a lot">⟳⟳</button></div>`;
+  function near(o) {
+    const S = SHAPES[kind], t = o.turn || 0;
+    return `<svg viewBox="-64 -64 128 128" role="img" aria-label="${o.label}"><g transform="rotate(${t})">
+      <g class="far">${shape()}</g><path class="bracket solid" d="${S.bracket}"/>${o.solid ? pointer(real) : ''}<path class="servo" d="${S.servo}"/>${o.ghost ? pointer(0, true) : ''}</g>
+      <g class="compass"><path transform="translate(-57 -56) rotate(${t})" d="M0,5 V-4 M-3,-1 L0,-4.5 L3,-1"/><text x="-50" y="-54">To collector</text></g></svg>`;
+  }
+  function whole(o) {
+    const S = SHAPES[kind], K = KINDS[kind], t = o.turn || 0, i = now(), open = o.signs && i >= 0 ? K.positions[i].air : null;
+    const clip = 'c' + (o.signs ? 'phone' : 'real');
+    return `<svg viewBox="-112 -112 224 224" role="img" aria-label="${o.label}${open ? ', open to the ' + K.positions[i].tool : ''}"><clipPath id="${clip}">${shape()}</clipPath>
+      <g transform="rotate(${t})"><g class="shell">${shape()}</g>${open ? `<g clip-path="url(#${clip})"><path class="air" d="${open}"/></g><path class="airtip" d="M-9,-78 L0,-88 L9,-78"/>` : ''}
+      <path class="bracket" d="${S.bracket}"/>${pointer(real)}<path class="servo" d="${S.servo}"/></g>${names(t)}${o.signs ? signs(t) : ''}</svg>`;
+  }
+  const rotated = (x, y, t) => { const c = Math.round(Math.cos(t * Math.PI / 180)), n = Math.round(Math.sin(t * Math.PI / 180)); return [x * c - y * n, x * n + y * c]; };
+  // Names stay level and inside the picture however it is turned; sideways, Collector sits above the arrow.
+  const names = (t) => [['Collector', 0, -101], ...KINDS[kind].tools].map(([name, x, y]) => {
+    const [sx, sy] = rotated(x, y, t), room = 109 - name.length * 2.5;
+    return `<text class="lab" x="${Math.max(-room, Math.min(room, sx))}" y="${sy + (name === 'Collector' && sx ? -17 : 3)}">${name}</text>`;
+  }).join('');
+  // Where the pointer lands, named by what it does there: the tool on a manifold, Open on a valve with only one.
+  const signs = (t) => KINDS[kind].positions.map((p, i) => {
+    const word = !p.tool ? 'Closed' : KINDS[kind].tools.length > 1 ? p.tool : 'Open', w = word.length * 4.6 + 9;
+    const a = (p.at + (adjust[i] || 0) + t) * Math.PI / 180, far = 43 + (w / 2 - 7) * Math.abs(Math.sin(a));
+    return `<g class="sign${at(i) ? ' here' : ''}" transform="translate(${far * Math.sin(a)} ${-far * Math.cos(a)})"><rect x="${-w / 2}" y="-7" width="${w}" height="14" rx="7"/><text dy="3">${word}</text></g>`;
+  }).join('');
+  const realGate = () => (step === 0 ? near : whole)({ solid: true, label: 'The pretend gate' });
+  const checkDial = () => whole({ signs: true, turn: turned, label: 'The gate, with its pointer where it is now' });
+
+  // One turning arrow in two sizes: large for a big turn, small for a nudge. Left is the same arrow mirrored. The line is
+  // equally thick on both, so the small one is still easy to see.
+  function turnIcon(dir, r) {
+    const p = (deg, d = r) => [d * Math.sin(deg * Math.PI / 180), -d * Math.cos(deg * Math.PI / 180)].map((v) => v.toFixed(1)).join(',');
+    const h = r > 12 ? 7 : 5.5, [x, y] = p(105).split(',').map(Number);
+    return `<svg width="46" height="46" viewBox="-23 -23 46 46" aria-hidden="true"><g transform="scale(${dir} 1)">
+      <path d="M${p(-135)} A${r},${r} 0 1 1 ${x},${y}"/><path d="M${x - h},${y - h * 0.75} L${x},${y + 1} L${x + h * 0.75},${y - h}"/></g></svg>`;
+  }
+  const arrows = `<div class="turns">
+      <button class="btn" data-j="-15" aria-label="Turn left a lot">${turnIcon(-1, 16)}</button><button class="btn" data-j="-2" aria-label="Turn left a little">${turnIcon(-1, 8)}</button>
+      <button class="btn" data-j="2" aria-label="Turn right a little">${turnIcon(1, 8)}</button><button class="btn" data-j="15" aria-label="Turn right a lot">${turnIcon(1, 16)}</button></div>`;
 
   function render() {
     const K = KINDS[kind], el = document.getElementById('phone');
     const keep = document.activeElement && el.contains(document.activeElement) ? document.activeElement.dataset : null;
     let h;
     if (step === 0) {
-      h = `<h3>${K.name}</h3><p class="sub">Turn the servo until its pointer matches the dashed outline.
-          If the picture is sideways compared to your gate, turn the picture first.</p>
-        <div class="dial">${svg({ ghost: true, signs: true, turn: turned, label: 'The gate, with an outline where the pointer should be' })}</div>
-        <button class="link" id="turn">Turn the picture</button>${arrows}
+      h = `<p class="stepno">Step 1 of 2</p><h3>${K.name}</h3><p class="sub">Look at your gate. Tap the arrows until its pointer looks like this.</p>
+        <div class="dial">${near({ ghost: true, turn: turned, label: 'The servo in its bracket, with an outline where the pointer should be' })}</div>
+        <button class="link" id="turn">My gate is mounted sideways: turn the picture</button>${arrows}
         <div class="actions"><button class="btn primary" id="home">It matches</button></div>`;
     } else {
-      h = `<h3>${K.name}</h3><p class="sub">Tap each position and check the gate really goes there. If one is a little off,
-          nudge it with the arrows.</p>
+      h = `<p class="stepno">Step 2 of 2</p><h3>${K.name}</h3><p class="sub">Tap each position and watch your gate go there. If it stops a little off, nudge it.</p>
         <div class="dial">${checkDial()}</div>
-        <p class="readout" id="airline">${airLine()}</p>
         <div class="pos">${K.positions.map((p, i) => `<button class="btn${chosen === i ? ' at' : ''}" data-p="${i}"><span>${p.label}</span><span class="st">${chosen === i ? (timer ? 'Moving' : 'Here') : 'Go there'}</span></button>`).join('')}</div>
         ${chosen === null ? '' : arrows}
         <div class="actions"><button class="btn" id="back">Line it up again</button><button class="btn primary" id="done">Save</button></div>`;
@@ -221,7 +242,7 @@
       real += Math.sign(d) * 2;
       // Only the drawings change while it turns, so a tap never lands on a button being replaced.
       document.getElementById('real').innerHTML = realGate();
-      if (step === 1) { document.querySelector('#phone .dial').innerHTML = checkDial(); document.getElementById('airline').textContent = airLine(); }
+      if (step === 1) { document.querySelector('#phone .dial').innerHTML = checkDial(); }
     }, 25);
   }
   function reset() { clearInterval(timer); timer = null; step = 0; turned = 0; adjust = {}; chosen = null; real = goal = KINDS[kind].start; render(); }
@@ -231,7 +252,7 @@
     else if (b.id === 'home') {
       // The mockup can see the pretend gate, so it can say when they plainly don't match. The real app can't; there the
       // Check step is what shows a poor match. A few degrees out is treated as lined up.
-      if (Math.abs(goal) > 8) { b.textContent = 'Not yet: compare it with the real gate'; return; }
+      if (Math.abs(goal) > 8) { b.textContent = 'Not yet: look at the pretend gate'; return; }
       clearInterval(timer); timer = null; step = 1; chosen = null; real = goal = 0; render();
     }
     else if (b.id === 'back') { step = 0; chosen = null; render(); }

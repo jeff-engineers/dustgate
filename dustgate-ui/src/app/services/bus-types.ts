@@ -16,6 +16,7 @@ export interface BusServoState {
   history: number[];
 }
 
-/** A bus board's answer to a SERVO order. `found` (find): none, one, or garbled (several new servos at once). */
-export interface ServoReply { ok: boolean; err?: string; found?: 'none' | 'one' | 'garbled'; ids?: number[] }
-export type ServoOp = 'find' | 'assign' | 'wiggle' | 'torque' | 'reset' | 'scan';
+/** A bus board's answer to a SERVO order. `found` (find): none, one, or garbled (several new servos at once).
+ *  `centre` (centre): the correction the servo now keeps for its middle; the layout records it (servo.centre). */
+export interface ServoReply { ok: boolean; err?: string; found?: 'none' | 'one' | 'garbled'; ids?: number[]; centre?: number }
+export type ServoOp = 'find' | 'assign' | 'wiggle' | 'torque' | 'reset' | 'scan' | 'centre';

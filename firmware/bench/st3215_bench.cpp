@@ -1042,7 +1042,8 @@ static void doServoBaud(long rate) {
 // nothing needs a homing sweep (only the slider's multi-turn mode loses count, which is why it has endstops). What the
 // servo keeps is its CENTRE, position 2048: `home` goes there, and `sethome` makes wherever the shaft is now the new
 // centre — Feetech's "write 128 to the torque register", which stores an offset in the servo's EEPROM. That command is
-// from Feetech's documentation and NOT YET CONFIRMED on our ST3215, so it reads the position back and says what it saw.
+// from Feetech's documentation and confirmed on our ST3215, power cycle included (2026-12-23). Send it with torque OFF: a
+// held servo still has its old goal, which is somewhere else once the centre moves.
 static void doHome() {
     if (!readyToMove()) return;
     if (!bus.moveTo(target, 2048, 0)) { fail("move"); return; }

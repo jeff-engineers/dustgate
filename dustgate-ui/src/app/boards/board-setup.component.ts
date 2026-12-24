@@ -297,7 +297,7 @@ interface BoardRow {
             </span>
           </button>
           <button type="button" class="act add-servo" (click)="addServo(r)"
-                  title="Plug in one new servo and give it to a gate">Add a servo</button>
+                  title="Plug in a servo and give it to a gate">Add a servo</button>
         </div>
 
         <!-- Developer mode: what the link has lost — the board's own count of drops, its signal, and the link checks the

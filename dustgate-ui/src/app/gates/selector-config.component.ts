@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import type { Topology } from '@topology';
 import { ApiService, NodeLinkState } from '../services/api.service';
 import { ServoCalibrationComponent } from './servo-calibration.component';
+import { SerialSetupComponent } from './serial-setup.component';
 import { LinearCalibrationComponent } from './linear-calibration.component';
 import { systemsOf } from '@shop';
 import type { Shop, System } from '@shop';
@@ -45,7 +46,7 @@ const SERVO_CHANNELS = [0, 1, 2, 3];
 @Component({
   selector: 'app-selector-config',
   standalone: true,
-  imports: [CommonModule, FormsModule, ServoCalibrationComponent, LinearCalibrationComponent],
+  imports: [CommonModule, FormsModule, ServoCalibrationComponent, SerialSetupComponent, LinearCalibrationComponent],
   styles: [`
     :host { display: block; }
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
@@ -144,7 +145,8 @@ const SERVO_CHANNELS = [0, 1, 2, 3];
     </div>
 
     <ng-container *ngIf="pane === 'travel'">
-      <app-servo-calibration *ngIf="isServo" [sel]="asServo(working)" [topo]="topo"
+      <app-serial-setup *ngIf="isSerial" [sel]="asServo(working)" [topo]="topo" (saved)="onCalibrated($event)"></app-serial-setup>
+      <app-servo-calibration *ngIf="isServo && !isSerial" [sel]="asServo(working)" [topo]="topo"
                              (saved)="onCalibrated($event)" (cancelled)="cancelled.emit()">
       </app-servo-calibration>
       <app-linear-calibration *ngIf="!isServo" [sel]="asLinear(working)" [topo]="topo"
@@ -204,6 +206,11 @@ export class SelectorConfigComponent implements OnInit {
 
   get calibrated(): boolean { return isCalibrated(this.sel); }
   get isServo(): boolean { return isServoKind(this.sel); }
+  /** On a serial servo, or on a serial board with its servo still to be added. */
+  get isSerial(): boolean {
+    return isServoKind(this.sel) && (this.sel.servo?.bus !== undefined
+      || controllersOf(this.topo).find((c) => c.id === this.sel.controllerId)?.drives === 'bus');
+  }
   get kindName(): string { return kindLabel(this.sel); }
 
   // The template needs the concrete type for each child's @Input; `isServo` already

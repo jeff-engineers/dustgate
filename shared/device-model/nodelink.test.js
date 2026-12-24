@@ -649,7 +649,7 @@ const eq = (name, got, want) =>
   check('bus — B17 torque needs on', NL.validateFrame(NL.servo(8, 'torque', { bus: 4 }), 'p2s').length === 1);
   eq('bus — B18 torque off validates', NL.validateFrame(NL.servo(8, 'torque', { bus: 4, on: false }), 'p2s'), []);
   check('bus — B19 an unknown op is refused', NL.validateFrame(NL.servo(9, 'spin'), 'p2s').length === 1);
-  eq('bus — B20 the ops, in order', NL.SERVO_OPS, ['find', 'assign', 'wiggle', 'torque', 'reset', 'scan']);
+  eq('bus — B20 the ops, in order', NL.SERVO_OPS, ['find', 'assign', 'wiggle', 'torque', 'reset', 'scan', 'centre']);
 
   eq('bus — B21 a garbled find reply validates', NL.validateFrame(NL.servoReply(5, true, { found: 'garbled' }), 's2p'), []);
   eq('bus — B22 a scan reply validates', NL.validateFrame(NL.servoReply(10, true, { ids: [1, 4, 7] }), 's2p'), []);
@@ -670,6 +670,15 @@ const eq = (name, got, want) =>
   check('bus — B30 an rssi above 0 is refused', NL.validateFrame({ t: 'PONG', rssi: 5 }, 's2p').length === 1);
   eq('bus — B31 a failsafe may close a bus gate',
      NL.validateFrame(NL.config(11, [], { closeAfterMs: 30000, close: [{ drive: 'servo', bus: 4, angle: 300 }] }), 'p2s'), []);
+  // The servo's own middle (2026-12-23): set by an order, kept in the layout, checked on every gate move.
+  eq('bus — B32 centre validates', NL.validateFrame(NL.servo(12, 'centre', { bus: 4 }), 'p2s'), []);
+  check('bus — B33 centre needs a number', NL.validateFrame(NL.servo(12, 'centre'), 'p2s').length === 1);
+  eq('bus — B34 a gate SET carries its servo\'s middle, 0 when it was never lined up',
+     [NL.set(1, { ...valve, servo: { bus: 7, centre: -340 } }, 'open', 180).centre, NL.set(1, valve, 'open', 180).centre], [-340, 0]);
+  check('bus — B35 a middle on a PWM SET is refused', NL.validateFrame({ ...NL.set(1, { id: 'v', kind: 'servoGate', servo: { channel: 0 } }, 'open', 90), centre: 5 }, 'p2s').length === 1);
+  check('bus — B36 a middle past half a turn is refused', NL.validateFrame({ ...NL.set(1, valve, 'open', 180), centre: 2048 }, 'p2s').length === 1);
+  eq('bus — B37 a failsafe close carries it too', NL.config(11, [], { closeAfterMs: 30000, close: [{ drive: 'servo', bus: 4, angle: 270, centre: -340 }] }).failsafe.close[0].centre, -340);
+  eq('bus — B38 the reply says what the servo kept', NL.validateFrame(NL.servoReply(12, true, { centre: -340 }), 's2p'), []);
 }
 
 // ── report ──────────────────────────────────────────────────────────────────

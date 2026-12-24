@@ -61,8 +61,9 @@ static const int kMinBusId        = 2;
 static const int kMaxBusId        = 253;
 static const int kMaxBusAngle     = 359;
 static const unsigned long kBusReportMs = 10000;
-static const char* const kServoOps[] = { "find", "assign", "wiggle", "torque", "reset", "scan" };
-static const size_t kServoOpCount = 6;
+static const char* const kServoOps[] = { "find", "assign", "wiggle", "torque", "reset", "scan", "centre" };
+static const int kMaxServoCentre = 2047;   // MAX_SERVO_CENTRE in nodelink.js
+static const size_t kServoOpCount = 7;
 inline bool busIdOk(long n) { return n >= kMinBusId && n <= kMaxBusId; }
 
 inline bool servoRangeOk(int minUs, int maxUs) {
@@ -232,7 +233,8 @@ inline bool buildSetFrame(JsonObject out, uint32_t seq, const char* selectorId,
         out["drive"]      = "servo";
         out["angle"]      = angle;
         // A PWM channel, or a bus servo's number. A bus gate with no servo yet has nothing to move.
-        if (sel["servo"].containsKey("bus")) out["bus"] = sel["servo"]["bus"].as<int>();
+        // With the middle its servo must still have (0 = never lined up), so a swapped or re-centred one is refused.
+        if (sel["servo"].containsKey("bus")) { out["bus"] = sel["servo"]["bus"].as<int>(); out["centre"] = sel["servo"]["centre"] | 0; }
         else out["channel"] = sel["servo"]["channel"] | 0;
         out["holdAtRest"] = sel["servo"]["holdAtRest"] | false;
     } else {
@@ -508,6 +510,8 @@ inline void strlcpy_(char* dst, const char* src, size_t n) {
     dst[i] = '\0';
 }
 
+inline bool centreOk(JsonVariantConst v) { return v.is<int>() && v.as<int>() >= -kMaxServoCentre && v.as<int>() <= kMaxServoCentre; }
+
 struct SetCommand {
     uint32_t seq;
     char     selectorId[48];
@@ -519,6 +523,8 @@ struct SetCommand {
     float    positionMm;   // !isServo
     bool     holdAtRest;
     bool     home;         // !isServo: find the datum again before this move (SetFrame.home in nodelink.js)
+    bool     hasCentre;    // a bus servo: check its middle is `centre` before moving (absent on a setup jog)
+    int      centre;
     int      minUs, maxUs; // isServo: the pulse range to map the angle over; 0 = not sent (keep what the node has)
 };
 
@@ -540,6 +546,11 @@ inline bool parseSetFrame(JsonObjectConst f, SetCommand& out, const char*& err) 
 
     out.seq = f["seq"].as<uint32_t>();
     out.channel = -1; out.bus = 0;
+    out.hasCentre = f.containsKey("centre"); out.centre = 0;
+    if (out.hasCentre) {
+        if (!f.containsKey("bus") || strcmp(drive, "servo") != 0 || !centreOk(f["centre"])) { err = "centre is for a bus servo, in range"; return false; }
+        out.centre = f["centre"].as<int>();
+    }
     if (f.containsKey("channel")) {
         if (!f["channel"].is<int>())          { err = "channel must be a whole number"; return false; }
         out.channel = f["channel"].as<int>();
@@ -810,6 +821,8 @@ struct FailsafeGate {
     int   channel = -1;         // PWM; -1 for a bus servo
     int   bus = 0;              // bus; 0 for a PWM channel
     int   angle = 0;            // servo
+    bool  hasCentre = false;    // bus servo: as on a SET
+    int   centre = 0;
     bool  holdAtRest = false;   // servo
     float positionMm = 0.0f;    // linear
 };
@@ -862,6 +875,10 @@ inline bool parseFailsafe(JsonObjectConst f, FailsafePlan& out, const char*& err
         if (_eq(c["drive"], "servo")) {
             if (!c["angle"].is<int>() || c["angle"].as<int>() < 0 || c["angle"].as<int>() > maxAngle) { err = "failsafe angle out of range"; return false; }
             if (c.containsKey("holdAtRest") && !c["holdAtRest"].is<bool>()) { err = "failsafe holdAtRest must be a boolean"; return false; }
+            if (c.containsKey("centre")) {
+                if (!g.bus || !centreOk(c["centre"])) { err = "failsafe centre is for a bus servo, in range"; return false; }
+                g.hasCentre = true; g.centre = c["centre"].as<int>();
+            }
             g.isServo = true; g.angle = c["angle"].as<int>(); g.holdAtRest = c["holdAtRest"] | false;
         } else if (_eq(c["drive"], "linear")) {
             if (!c["positionMm"].is<float>() || c["positionMm"].as<float>() < 0.0f) { err = "failsafe positionMm must be 0 or more"; return false; }
@@ -1039,7 +1056,7 @@ inline bool parsePressFrame(JsonObjectConst f, PressOrder& out, const char*& err
 struct ServoOrder {
     uint32_t seq = 0;
     int      op = -1;      // index into kServoOps
-    int      bus = 0;      // wiggle, torque, reset
+    int      bus = 0;      // wiggle, torque, reset, centre
     int      to = 0;       // assign
     bool     on = false;   // torque
 };
@@ -1051,7 +1068,7 @@ inline bool parseServoFrame(JsonObjectConst f, ServoOrder& out, const char*& err
     const char* op = f["op"].as<const char*>();
     for (size_t i = 0; op && i < kServoOpCount; i++) if (strcmp(op, kServoOps[i]) == 0) out.op = (int)i;
     if (out.op < 0)                       { err = "unknown servo op"; return false; }
-    const bool needsBus = out.op == 2 || out.op == 3 || out.op == 4;   // wiggle, torque, reset
+    const bool needsBus = out.op == 2 || out.op == 3 || out.op == 4 || out.op == 6;   // wiggle, torque, reset, centre
     if (needsBus) {
         if (!f["bus"].is<int>() || !busIdOk(f["bus"].as<long>())) { err = "bus servo number out of range"; return false; }
         out.bus = f["bus"].as<int>();

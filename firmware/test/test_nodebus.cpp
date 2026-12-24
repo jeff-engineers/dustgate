@@ -326,6 +326,15 @@ int main(int argc, char** argv) {
       ok("collector never starts against an unopened path", !rt.collectorOn());
     }
 
+    // (a2) a gate that cannot be driven yet says what it is missing, whatever its board said
+    {
+      auto why = [](const char* gate) { StaticJsonDocument<256> g; deserializeJson(g, gate); const char* w = topo::notSetUp(g.as<JsonObjectConst>()); return std::string(w ? w : ""); };
+      ok("a gate with no servo says so", why(R"({"kind":"servoGate","servo":{"maxAngle":359}})").find("no servo") != std::string::npos);
+      ok("one with a servo and no positions says that", why(R"({"kind":"servoManifold","servo":{"bus":3}})").find("positions aren't set") != std::string::npos);
+      ok("one that is set up says nothing", why(R"({"kind":"servoGate","servo":{"bus":3,"referenceAngle":180}})").empty());
+      ok("a sliding gate is not judged here", why(R"({"kind":"linear"})").empty());
+    }
+
     // (b) registered but link down
     {
       StubBus local, ghost; ghost.up = false;
@@ -2098,8 +2107,8 @@ int main(int argc, char** argv) {
     ok("bus — B17 torque needs on", !parseServo(R"({"t":"SERVO","seq":8,"op":"torque","bus":4})", o));
     ok("bus — B18 torque off validates", parseServo(R"({"t":"SERVO","seq":8,"op":"torque","bus":4,"on":false})", o) && o.bus == 4 && !o.on);
     ok("bus — B19 an unknown op is refused", !parseServo(R"({"t":"SERVO","seq":9,"op":"spin"})", o));
-    ok("bus — B20 the ops, in order", kServoOpCount == 6 && std::string(kServoOps[0]) == "find" && std::string(kServoOps[1]) == "assign" &&
-       std::string(kServoOps[2]) == "wiggle" && std::string(kServoOps[3]) == "torque" && std::string(kServoOps[4]) == "reset" && std::string(kServoOps[5]) == "scan");
+    ok("bus — B20 the ops, in order", kServoOpCount == 7 && std::string(kServoOps[0]) == "find" && std::string(kServoOps[1]) == "assign" &&
+       std::string(kServoOps[2]) == "wiggle" && std::string(kServoOps[3]) == "torque" && std::string(kServoOps[4]) == "reset" && std::string(kServoOps[5]) == "scan" && std::string(kServoOps[6]) == "centre");
     DynamicJsonDocument r(256);
     buildServoReply(r.to<JsonObject>(), 5, true, nullptr, "garbled");
     ok("bus — B21 a garbled find reply", r["found"] == "garbled" && r["ok"] == true);
@@ -2123,6 +2132,29 @@ int main(int argc, char** argv) {
     deserializeJson(cfg, R"({"t":"CONFIG","seq":11,"sensors":[],"failsafe":{"closeAfterMs":30000,"close":[{"drive":"servo","bus":4,"angle":300}]}})");
     ok("bus — B31 a failsafe may close a bus gate",
        parseConfigFrame(cfg.as<JsonObjectConst>(), specs, kMaxSensorsPerNode, n, plan, err) && plan.n == 1 && plan.close[0].bus == 4 && plan.close[0].angle == 300);
+    ok("bus — B32 centre validates", parseServo(R"({"t":"SERVO","seq":12,"op":"centre","bus":4})", o) && o.op == 6 && o.bus == 4);
+    ok("bus — B33 centre needs a number", !parseServo(R"({"t":"SERVO","seq":12,"op":"centre"})", o));
+    {
+      auto middle = [](const char* servo) {
+        DynamicJsonDocument sel(512), f(512);
+        deserializeJson(sel, std::string(R"({"id":"v1","kind":"servoGate","states":[{"id":"open","offsetDeg":0}],"servo":)") + servo + "}");
+        return buildSetFrame(f.to<JsonObject>(), 1, "v1", sel.as<JsonObjectConst>(), "open") && f.containsKey("centre") ? f["centre"].as<int>() : 9999;
+      };
+      ok("bus — B34 a gate SET carries its servo's middle, 0 when it was never lined up",
+         middle(R"({"bus":7,"referenceAngle":180,"centre":-340})") == -340 && middle(R"({"bus":7,"referenceAngle":180})") == 0);
+      auto parseSet = [](const char* where, SetCommand& c) {
+        DynamicJsonDocument d(384); const char* e = nullptr;
+        deserializeJson(d, std::string(R"({"t":"SET","seq":1,"selectorId":"v","stateId":"open","drive":"servo","angle":90,)") + where + "}");
+        return parseSetFrame(d.as<JsonObjectConst>(), c, e);
+      };
+      SetCommand c;
+      ok("bus — B35 a middle on a PWM SET is refused", !parseSet(R"("channel":0,"centre":5)", c));
+      ok("bus — B36 a middle past half a turn is refused", !parseSet(R"("bus":7,"centre":2048)", c));
+      ok("bus — B36b a jog names none, and is not checked", parseSet(R"("bus":7)", c) && !c.hasCentre && parseSet(R"("bus":7,"centre":-340)", c) && c.hasCentre && c.centre == -340);
+    }
+    deserializeJson(cfg, R"({"t":"CONFIG","seq":11,"sensors":[],"failsafe":{"closeAfterMs":30000,"close":[{"drive":"servo","bus":4,"angle":270,"centre":-340}]}})");
+    ok("bus — B37 a failsafe close carries it too",
+       parseConfigFrame(cfg.as<JsonObjectConst>(), specs, kMaxSensorsPerNode, n, plan, err) && plan.close[0].hasCentre && plan.close[0].centre == -340);
   }
 
   printf("\n%d/%d passed%s\n", passed, passed + failed,

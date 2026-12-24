@@ -816,8 +816,9 @@ public:
             } else if (!_bus->onlineFor(sel)) {
                 fail("its board is offline");
             } else if (!_bus->setState(m.selectorId.c_str(), sel, m.toState.c_str())) {
-                const char* why = b ? b->refusal() : nullptr;
-                fail(why ? why : "actuator rejected move");
+                const char* why = notSetUp(sel);
+                if (!why && b) why = b->refusal();
+                fail(why ? why : "its board did not take the move");
             } else {
                 _stuck.erase(m.selectorId);
                 _hwStates[m.selectorId] = m.toState;   // commanded → hardware truth
@@ -1855,6 +1856,7 @@ private:
                         JsonObject c = close.createNestedObject();
                         c["drive"]   = set["drive"];
                         if (set.containsKey("bus")) c["bus"] = set["bus"]; else c["channel"] = set["channel"];
+                        if (set.containsKey("centre")) c["centre"] = set["centre"];
                         if (_eq(set["drive"], "servo")) { c["angle"] = set["angle"]; c["holdAtRest"] = set["holdAtRest"]; }
                         else c["positionMm"] = set["positionMm"];
                     }

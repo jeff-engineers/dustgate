@@ -43,6 +43,19 @@ export function busNumberOf(sel: ConfigurableSelector): number | undefined {
   return sel.kind === 'linear' ? sel.linear?.bus : sel.servo?.bus;
 }
 
+/** Which of the servos answering on a board are free to tie: every one whose number no gate in the SHOP holds, whatever
+ *  that number is (Jeff, 2026-12-23: in use is what matters, not new). A servo that took its number while the reply went
+ *  missing, or that served another gate once, is as free as one out of the box. `used` is the rest, each with the gate that
+ *  has it: a person may still take one. `forGate`'s own servo is neither. */
+export function looseServos(ids: number[], shopGates: ConfigurableSelector[], forGate: string): { loose: number[]; used: UsedServo[] } {
+  const holder = new Map<number, ConfigurableSelector>();
+  for (const g of shopGates) { const n = busNumberOf(g); if (n !== undefined) holder.set(n, g); }
+  const used: UsedServo[] = [];
+  for (const n of ids) { const g = holder.get(n); if (g && g.id !== forGate) used.push({ bus: n, gate: g }); }
+  return { loose: ids.filter((n) => !holder.has(n)), used };
+}
+export interface UsedServo { bus: number; gate: ConfigurableSelector }
+
 const kindWord = (sel: ConfigurableSelector) =>
   sel.kind === 'linear' ? 'slider' : sel.kind === 'servoManifold' ? 'manifold' : 'ball valve';
 
